@@ -1,0 +1,13 @@
+.container.py-4
+  .row.justify-content-center
+    .col-lg-6.col-md-8
+      %h1.mb-4 冒険者を迎える
+
+      - if flash[:alert]
+        .alert.alert-danger= flash[:alert]
+
+      = form_with model: @adventurer, url: adventurers_path, local: true do |f|
+        .mb-3
+          = f.label :name, '名前', class: 'form-label'
+          = f.text_field :name, class: 'form-control'
+        = f.submit '仲間にする', class: 'btn btn-primary'

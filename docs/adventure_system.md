@@ -1,0 +1,121 @@
+# 冒険者システム
+
+Charactor（現実タスク管理用キャラ）やStore経済（タウン・店舗）とは独立した、装備・ステージ挑戦・クラフトのミニゲーム。通貨は `User.balance` を共有する以外、両システムとは無関係。
+
+## 概要
+
+ユーザーは「冒険者」(`Adventurer`)を迎え、装備(`EquipmentMaster`)を購入・クラフトして装備させ、ステージ(`StageMaster`)に挑戦させる。成功すると報奨金(`User.balance`)と、ステージ固有の特別な素材(`MaterialInventory`)を入手できる。特別な素材を使うと、より強い装備をクラフトできる。
+
+## 経済フロー
+
+```
+[冒険者を迎える] AdventurersController#create
+  → Adventurer を1件作成(他ユーザーのstore経済・Charactorとは無関係)
+
+[装備購入] AdventurerEquipmentsController#purchase → AdventurerEquipment.purchase!
+  → EquipmentMaster(purchasable? = priceが設定されている)から選択
+  → User.balance から price を deduct!
+  → AdventurerEquipment を1件create!(equipped: false)
+
+[装備する] AdventurerEquipmentsController#equip → AdventurerEquipment#equip!
+  → 同じslot(weapon/armor)の他の所持装備のequippedをfalseに戻し、選んだものだけequipped: trueにする
+  → 1冒険者につき武器1つ・防具1つまで同時装備可能(スロットごとに1つ)
+
+[ステージ挑戦] StageChallengesController#create → AdventureChallengeService
+  → 即時判定(セーブ/ロード式)。Adventurer#total_powerとStageMaster#difficultyから成功率を算出し、
+    その場でランダムに成功/失敗を決める
+  → 成功率 = clamp(50% + (総戦闘力 - 難易度) × 5%, 5%, 95%)
+  → 総戦闘力 = 武器power×属性相性(弱点1.5倍/耐性0.5倍/それ以外1.0倍) + 防具power(属性補正なし)
+  → 成功時のみ: reward_money_min〜maxのランダム額をUser.balanceに加算、
+    ステージ固有のmaterial_keyをmaterial_count_min〜max個MaterialInventoryに加算
+  → 失敗時: 何も得られない(装備ロスト等のペナルティなし)
+  → 結果はAdventureLogに1件記録(成否に関わらず)
+
+[装備クラフト] AdventurerEquipmentsController#craft → AdventurerEquipment.craft!
+  → EquipmentMaster(craftable? = material_keyが設定されている)から選択
+  → MaterialInventory.consume!でmaterial_count分の素材を消費
+  → AdventurerEquipment を1件create!(購入と同様、equipped: false)
+```
+
+## 属性(element)
+
+武器のみ属性を持つ(`fire`/`water`/`thunder`/`ice`/`none`の5種)。防具は属性なし(power固定)。
+
+ステージはそれぞれ `weak_element`(弱点、武器のelementが一致すると1.5倍)・`resist_element`(耐性、一致すると0.5倍)を持つ。モンハン風に、弱点属性の武器を選んで挑むとより成功しやすくなる。
+
+## マスタデータ(ActiveHash、DBテーブルなし)
+
+`Category`・`CreditBenefit`と同じパターンで、コードに固定データを持つ。管理者が画面から追加することはできない(増やす場合はコード変更・デプロイが必要)。
+
+- `EquipmentMaster`(`app/models/equipment_master.rb`): 武器8種・防具7種。購入専用(`price`あり)とクラフト専用(`material_key`/`material_count`あり)が混在
+- `StageMaster`(`app/models/stage_master.rb`): 3ステージ(浅瀬の洞窟・乾いた荒野・雷鳴の山)。難易度・弱点/耐性属性・報酬レンジ・ドロップ素材を持つ
+
+## データモデル(DBテーブル)
+
+### Adventurer（冒険者）
+
+```
+user_id  integer  - 所有者
+name     string   - 冒険者の名前
+```
+
+- `has_many :adventurer_equipments` / `has_many :adventure_logs`
+- `#equipped(slot)` — 指定slotで現在equipped: trueの装備を返す
+- `#total_power(stage)` — 指定ステージに対する総戦闘力(属性相性込み)を返す
+
+### AdventurerEquipment（所持装備の個体）
+
+```
+adventurer_id  integer
+equipment_key  string   - EquipmentMaster#keyに対応
+slot           string   - 'weapon' / 'armor'(create時にEquipmentMasterから転記)
+equipped       boolean  default: false
+```
+
+- `[adventurer_id, slot]` に `where: "equipped = true"` の一意制約あり(DBレベルでも同スロット二重装備を防止)
+- `.purchase!(adventurer, equipment_key)` / `.craft!(adventurer, equipment_key)` — クラスメソッド
+- `#equip!` — 装備する(同slotの他の装備は自動的に外れる)
+
+### MaterialInventory（特別な素材の所持数）
+
+```
+user_id       integer
+material_key  string   - ステージ固有の素材キー
+quantity      integer  default: 0
+```
+
+- `[user_id, material_key]` に一意制約あり
+- `.add!(user, material_key, count)` / `.consume!(user, material_key, count)`（不足時はArgumentError）
+
+### AdventureLog（ステージ挑戦の記録）
+
+```
+adventurer_id  integer
+stage_key      string   - StageMaster#keyに対応
+success        boolean
+reward_money   integer  default: 0
+material_key   string   optional  - 成功時のみ
+material_count integer  optional  - 成功時のみ
+```
+
+## ルーティング
+
+```ruby
+resources :adventurers, only: [:index, :new, :create, :show] do
+  resources :adventurer_equipments, only: [:index], path: 'equipments' do
+    collection do
+      post :purchase
+      post :craft
+    end
+    post :equip, on: :member
+  end
+  resources :stage_challenges, only: [:create]
+end
+```
+
+## 今後の拡張候補(未実装)
+
+- 冒険者自身のレベリング(現状は装備の強さのみが戦闘力を決める)
+- 氷・無属性のクラフト素材・装備(現在の3ステージでは水・火・雷のクラフト装備のみ用意)
+- 装備破損・冒険者の負傷などの失敗ペナルティ
+- ステージ・装備マスタのDB管理化(現在はActiveHashでコード固定)

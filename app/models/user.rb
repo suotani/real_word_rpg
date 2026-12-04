@@ -10,6 +10,10 @@ class User < ApplicationRecord
   has_many :tickets
   has_many :managed_htmls
 
+  # ADVENTURE
+  has_many :adventurers
+  has_many :material_inventories
+
   # SHOP
   belongs_to :town, optional: true
   has_many :user_towns

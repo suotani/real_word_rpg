@@ -1,0 +1,106 @@
+.container.py-4
+  .d-flex.justify-content-between.align-items-center.mb-4
+    %h1.mb-0= "#{@adventurer.name}の装備"
+    = link_to '戻る', adventurer_path(@adventurer), class: 'btn btn-outline-secondary'
+
+  - if flash[:notice]
+    .alert.alert-success= flash[:notice]
+  - if flash[:alert]
+    .alert.alert-danger= flash[:alert]
+
+  .card.shadow-sm.mb-4
+    .card-body
+      %p.mb-0 所持金: #{number_with_delimiter(current_user.balance)}円
+
+  .card.shadow-sm.mb-4
+    .card-body
+      %h5.card-title.mb-3 所持している装備
+      - if @owned_equipments.empty?
+        %p.text-muted.mb-0 まだ装備がありません。下から購入・作成してください。
+      - else
+        %table.table.table-sm.mb-0
+          %thead
+            %tr
+              %th スロット
+              %th 名前
+              %th 性能
+              %th 装備
+          %tbody
+            - @owned_equipments.each do |owned|
+              - master = owned.master
+              %tr
+                %td= master.slot == 'weapon' ? '武器' : '防具'
+                %td= master.name
+                %td
+                  - if master.slot == 'weapon'
+                    = "#{EquipmentMaster::ELEMENTS[master.element]} / power #{master.power}"
+                  - else
+                    = "power #{master.power}"
+                %td
+                  - if owned.equipped
+                    %span.badge.bg-success 装備中
+                  - else
+                    = form_with url: equip_adventurer_adventurer_equipment_path(@adventurer, owned), method: :post, local: true do |f|
+                      = f.submit '装備する', class: 'btn btn-primary btn-sm'
+
+  .card.shadow-sm.mb-4
+    .card-body
+      %h5.card-title.mb-3 購入できる装備
+      %table.table.table-sm.mb-0
+        %thead
+          %tr
+            %th スロット
+            %th 名前
+            %th 性能
+            %th 価格
+            %th
+        %tbody
+          - @equipment_masters.select(&:purchasable?).each do |master|
+            %tr
+              %td= master.slot == 'weapon' ? '武器' : '防具'
+              %td= master.name
+              %td
+                - if master.slot == 'weapon'
+                  = "#{EquipmentMaster::ELEMENTS[master.element]} / power #{master.power}"
+                - else
+                  = "power #{master.power}"
+              %td= "#{number_with_delimiter(master.price)}円"
+              %td
+                = form_with url: purchase_adventurer_adventurer_equipments_path(@adventurer), method: :post, local: true do |f|
+                  = f.hidden_field :equipment_key, value: master.key
+                  - if current_user.balance >= master.price
+                    = f.submit '購入する', class: 'btn btn-outline-primary btn-sm'
+                  - else
+                    %button.btn.btn-outline-secondary.btn-sm{disabled: true} 所持金不足
+
+  .card.shadow-sm
+    .card-body
+      %h5.card-title.mb-3 特別な素材で作れる装備
+      %table.table.table-sm.mb-0
+        %thead
+          %tr
+            %th スロット
+            %th 名前
+            %th 性能
+            %th 必要な素材
+            %th
+        %tbody
+          - @equipment_masters.select(&:craftable?).each do |master|
+            - stage = StageMaster.find_by(material_key: master.material_key)
+            - owned_count = @material_quantities[master.material_key].to_i
+            %tr
+              %td= master.slot == 'weapon' ? '武器' : '防具'
+              %td= master.name
+              %td
+                - if master.slot == 'weapon'
+                  = "#{EquipmentMaster::ELEMENTS[master.element]} / power #{master.power}"
+                - else
+                  = "power #{master.power}"
+              %td= "#{stage&.material_name || master.material_key} ×#{master.material_count}（所持: #{owned_count}）"
+              %td
+                = form_with url: craft_adventurer_adventurer_equipments_path(@adventurer), method: :post, local: true do |f|
+                  = f.hidden_field :equipment_key, value: master.key
+                  - if owned_count >= master.material_count
+                    = f.submit '作成する', class: 'btn btn-outline-primary btn-sm'
+                  - else
+                    %button.btn.btn-outline-secondary.btn-sm{disabled: true} 素材不足

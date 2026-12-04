@@ -1,0 +1,77 @@
+.container.py-4
+  .d-flex.justify-content-between.align-items-center.mb-4
+    %h1.mb-0= @adventurer.name
+    = link_to '装備・クラフト', adventurer_adventurer_equipments_path(@adventurer), class: 'btn btn-outline-primary'
+
+  - if flash[:notice]
+    .alert.alert-success= flash[:notice]
+  - if flash[:alert]
+    .alert.alert-danger= flash[:alert]
+
+  .card.shadow-sm.mb-4
+    .card-body
+      .row.text-center
+        .col-6
+          .text-muted.small 所持金
+          .fs-5.fw-bold= "#{number_with_delimiter(current_user.balance)}円"
+        .col-6
+          .text-muted.small 装備中
+          - weapon = @adventurer.equipped('weapon')
+          - armor = @adventurer.equipped('armor')
+          %p.mb-0
+            %span.badge.bg-secondary.me-1 武器
+            = weapon ? "#{weapon.master.name}(#{EquipmentMaster::ELEMENTS[weapon.master.element]}/#{weapon.master.power})" : '未装備'
+          %p.mb-0
+            %span.badge.bg-secondary.me-1 防具
+            = armor ? "#{armor.master.name}(#{armor.master.power})" : '未装備'
+
+  .card.shadow-sm.mb-4
+    .card-body
+      %h5.card-title 所持している特別な素材
+      - if @materials.empty?
+        %p.text-muted.mb-0 まだありません。ステージに成功すると手に入ります。
+      - else
+        - @materials.each do |m|
+          - stage = StageMaster.find_by(material_key: m.material_key)
+          %span.badge.bg-info.text-dark.me-2.mb-1= "#{stage&.material_name || m.material_key} ×#{m.quantity}"
+
+  .card.shadow-sm.mb-4
+    .card-body
+      %h5.card-title.mb-3 ステージ
+      - @stages.each do |stage|
+        .d-flex.justify-content-between.align-items-center.border-bottom.py-2
+          %div
+            %strong= stage.name
+            %span.text-muted.small.ms-2= "難易度#{stage.difficulty} / 弱点:#{EquipmentMaster::ELEMENTS[stage.weak_element]} 耐性:#{EquipmentMaster::ELEMENTS[stage.resist_element]}"
+            %br
+            %span.text-muted.small= "報酬: #{stage.reward_money_min}〜#{stage.reward_money_max}円 + #{stage.material_name}"
+          = form_with url: adventurer_stage_challenges_path(@adventurer), method: :post, local: true do |f|
+            = f.hidden_field :stage_key, value: stage.key
+            = f.submit '挑戦する', class: 'btn btn-danger btn-sm'
+
+  .card.shadow-sm
+    .card-body
+      %h5.card-title 最近の冒険ログ
+      - if @recent_logs.empty?
+        %p.text-muted.mb-0 まだ挑戦していません。
+      - else
+        %table.table.table-sm.mb-0
+          %thead
+            %tr
+              %th 日時
+              %th ステージ
+              %th 結果
+              %th 報酬
+          %tbody
+            - @recent_logs.each do |log|
+              %tr
+                %td= log.created_at.strftime('%Y-%m-%d %H:%M')
+                %td= log.stage&.name || log.stage_key
+                %td
+                  - if log.success
+                    %span.text-success 成功
+                  - else
+                    %span.text-danger 失敗
+                %td
+                  - if log.success
+                    = "#{number_with_delimiter(log.reward_money)}円 + #{log.stage&.material_name}×#{log.material_count}"

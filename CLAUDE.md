@@ -86,3 +86,11 @@ bin/rails assets:precompile
 GMOコインAPIで実際の口座に発注する機能なので、他のゲーム内バッチと違い**実際の金銭的損失が
 起こり得る**。このあたりを変更するときは`docs/fx_trade_bot.md`の注意点(時刻前提が未検証、
 スワップ費用未考慮等)を必ず読んでから着手すること。
+
+### 冒険者システム
+
+`Adventurer` / `AdventurerEquipment` / `MaterialInventory` / `AdventureLog` /
+`EquipmentMaster`・`StageMaster`(ActiveHash)/ `AdventureChallengeService`(詳細は
+`docs/adventure_system.md`)。CharactorやStore経済(タウン・店舗)とは独立したミニゲームで、
+`User.balance`のみ共有する。冒険者に装備を購入・クラフトさせてステージに挑戦し、成功すると
+報奨金と特別な素材(ステージ固有)を得る。素材を使うとより強い装備をクラフトできる。

@@ -1,0 +1,20 @@
+.container.py-4
+  .d-flex.justify-content-between.align-items-center.mb-4
+    %h1.mb-0 冒険者
+    = link_to '冒険者を増やす', new_adventurer_path, class: 'btn btn-primary'
+
+  - if flash[:notice]
+    .alert.alert-success= flash[:notice]
+  - if flash[:alert]
+    .alert.alert-danger= flash[:alert]
+
+  - if @adventurers.empty?
+    %p.text-muted まだ冒険者がいません。まずは一人迎えましょう。
+  - else
+    .row
+      - @adventurers.each do |adventurer|
+        .col-md-4.mb-3
+          .card.shadow-sm
+            .card-body
+              %h5.card-title= adventurer.name
+              = link_to '冒険に出す', adventurer_path(adventurer), class: 'btn btn-outline-primary btn-sm'

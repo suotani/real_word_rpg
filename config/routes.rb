@@ -27,6 +27,17 @@ Rails.application.routes.draw do
   resources :experiences
   resources :shops, only: [:index, :create]
 
+  resources :adventurers, only: [:index, :new, :create, :show] do
+    resources :adventurer_equipments, only: [:index], path: 'equipments' do
+      collection do
+        post :purchase
+        post :craft
+      end
+      post :equip, on: :member
+    end
+    resources :stage_challenges, only: [:create]
+  end
+
   namespace :htmladmin do
     root to: "managed_htmls#index"
     resources :sources, only: [:edit, :update]

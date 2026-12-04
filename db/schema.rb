@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_04_082456) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_04_154016) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -30,6 +30,37 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_082456) do
     t.string "checksum", null: false
     t.datetime "created_at", precision: nil, null: false
     t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "adventure_logs", force: :cascade do |t|
+    t.integer "adventurer_id", null: false
+    t.string "stage_key", null: false
+    t.boolean "success", null: false
+    t.integer "reward_money", default: 0, null: false
+    t.string "material_key"
+    t.integer "material_count"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["adventurer_id"], name: "index_adventure_logs_on_adventurer_id"
+  end
+
+  create_table "adventurer_equipments", force: :cascade do |t|
+    t.integer "adventurer_id", null: false
+    t.string "equipment_key", null: false
+    t.string "slot", null: false
+    t.boolean "equipped", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["adventurer_id", "slot"], name: "idx_adventurer_equipments_one_equipped_per_slot", unique: true, where: "equipped = true"
+    t.index ["adventurer_id"], name: "index_adventurer_equipments_on_adventurer_id"
+  end
+
+  create_table "adventurers", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_adventurers_on_user_id"
   end
 
   create_table "baitos", force: :cascade do |t|
@@ -212,6 +243,16 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_082456) do
     t.string "address"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
+  end
+
+  create_table "material_inventories", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "material_key", null: false
+    t.integer "quantity", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "material_key"], name: "index_material_inventories_on_user_id_and_material_key", unique: true
+    t.index ["user_id"], name: "index_material_inventories_on_user_id"
   end
 
   create_table "recipe_item_sub_categories", force: :cascade do |t|
@@ -508,6 +549,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_082456) do
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "adventure_logs", "adventurers"
+  add_foreign_key "adventurer_equipments", "adventurers"
+  add_foreign_key "adventurers", "users"
   add_foreign_key "baitos", "recipes"
   add_foreign_key "baitos", "stores"
   add_foreign_key "buisiness_times", "store_categories"
@@ -516,6 +560,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_082456) do
   add_foreign_key "item_category_store_categories", "store_categories"
   add_foreign_key "item_sub_categories", "item_categories"
   add_foreign_key "item_sub_categories", "towns"
+  add_foreign_key "material_inventories", "users"
   add_foreign_key "recipe_item_sub_categories", "item_sub_categories"
   add_foreign_key "recipe_item_sub_categories", "recipes"
   add_foreign_key "recipes", "item_categories"

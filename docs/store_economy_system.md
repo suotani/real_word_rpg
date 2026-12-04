@@ -196,18 +196,24 @@ user_id   integer
 town_id   integer
 ```
 
-### User（残高・借入）
+### User（残高・借入・信用ポイント）
 
 ```
-balance      integer  default: 0  - 現在の残高
-loan_amount  integer  default: 0  - 現在の借入残高
+balance         integer  default: 0  - 現在の残高
+loan_amount     integer  default: 0  - 現在の借入残高
+profit_balance  integer  default: 0  - 利益（返済の原資。balanceと並行して積まれる内訳カウンター）
+credit_point    integer  default: 0  - 信用ポイント（返済額と同額が貯まる）
+max_loan_bonus  integer  default: 0  - 特典で加算された借入上限の上乗せ分（恒久）
 ```
 
 主なメソッド:
 - `afford?(amount)` — 残高チェック
 - `deduct!(amount)` — 残高を減らす
-- `borrow!(amount)` — 借り入れ（`MAX_LOAN` 上限チェックあり）
-- `repay!(amount)` — 返済（残高・借入残高チェックあり）
+- `effective_max_loan` — `MAX_LOAN + max_loan_bonus`（実効の借入上限）
+- `borrow!(amount)` — 借り入れ（`effective_max_loan` 基準の残枠チェックあり、`balance`に入る）
+- `repay!(amount)` — 返済（残高・借入残高・`profit_balance` のいずれも超えないことをチェック。
+  成功時に `balance`・`profit_balance`・`loan_amount` が同額減り、`credit_point` が返済額分増える）
+- `redeem_credit_benefit!(benefit_key)` — `credit_point` を消費して `CreditBenefit` を交換（1特典1回のみ）
 
 ### Store（店舗）
 
@@ -274,6 +280,30 @@ cost_amount   integer  - コスト合計
 
 - `SalesLog.record_sale!(user, price, cost)` — 当日分のレコードに累積加算（仮想顧客バッチ・ユーザー間購入の両方で呼ばれる）
 - `profit_amount` — `sales_amount - cost_amount`
+
+### CreditBenefit（信用ポイント特典マスタ）
+
+ActiveHash（`Category`と同パターン、DBテーブルなし）。
+
+```
+key             string   - 一意キー（CreditBenefitRedemptionとの対応に使う）
+name            string   - 表示名
+cost_points     integer  - 交換に必要な信用ポイント
+max_loan_bonus  integer  - 交換時に User#max_loan_bonus に加算する額
+```
+
+- 第一弾: `key: 'max_loan_up'`（1,000pt消費で`max_loan_bonus`に+50,000円、恒久効果）
+- `CreditBenefit.find_by_key(key)` で検索
+
+### CreditBenefitRedemption（特典交換履歴）
+
+```
+user_id       integer
+benefit_key   string   - CreditBenefit#keyに対応
+points_spent  integer  - 交換時に消費したポイント数
+```
+
+- `[user_id, benefit_key]` に一意制約あり（同じ特典の二重交換をDBレベルでも防止）
 
 ### BatchLog（バッチ実行ログ）
 
@@ -352,6 +382,7 @@ sales_at           integer  - 営業している時刻（hour、0〜23）
 | `store/OtherStoresController` | index（同タウンの他ユーザー店舗一覧） |
 | `store/ShoppingStreetController` | index（同タウン全店舗・出品商品一覧） |
 | `store/BanksController` | show, borrow(POST), repay(POST) |
+| `store/CreditBenefitsController` | index, redeem(POST) |
 | `store/SalesLogsController` | index（年・月パラメータで月別絞り込み） |
 | `store/VirtualCustomerBatchesController` | show, create（管理者専用・手動実行UI） |
 | `store/BuisinessTimesController` | index |
@@ -423,6 +454,9 @@ namespace :store do
   resource  :bank,              only: [:show] do
     post :borrow
     post :repay
+  end
+  resources :credit_benefits, only: [:index] do
+    post :redeem, on: :member
   end
   resource  :virtual_customer_batch, only: [:show, :create]
   resources :item_sub_categories, only: [:index, :new, :create] do
