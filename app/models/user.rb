@@ -18,12 +18,15 @@ class User < ApplicationRecord
   has_many :stocks
   has_many :sales_logs
   has_many :wholesale_item_requests
+  has_many :credit_benefit_redemptions
 
   MAX_LOAN = 300_000
 
   validates :name, presence: true, uniqueness: true
   validates :balance, numericality: { greater_than_or_equal_to: 0 }
   validates :loan_amount, numericality: { greater_than_or_equal_to: 0 }
+  validates :sales_balance, numericality: { greater_than_or_equal_to: 0 }
+  validates :credit_point, numericality: { greater_than_or_equal_to: 0 }
 
   def afford?(amount)
     balance >= amount
@@ -37,8 +40,13 @@ class User < ApplicationRecord
     loan_amount > 0
   end
 
+  # 特典(借入上限上昇)で加算された分を上乗せした実際の借入上限
+  def effective_max_loan
+    MAX_LOAN + max_loan_bonus
+  end
+
   def remaining_loan_capacity
-    MAX_LOAN - loan_amount
+    effective_max_loan - loan_amount
   end
 
   def borrow!(amount)
@@ -50,13 +58,31 @@ class User < ApplicationRecord
     end
   end
 
+  # 返済は売上金(sales_balance)からのみ可能。返済額と同額の信用ポイントが付与される
   def repay!(amount)
     raise ArgumentError, "返済額が借入残高を超えています" if amount > loan_amount
     raise ArgumentError, "残高が不足しています"          unless afford?(amount)
+    raise ArgumentError, "売上金が不足しています（売上金: #{sales_balance}円）" if amount > sales_balance
     raise ArgumentError, "返済額は1円以上を指定してください" if amount < 1
     ActiveRecord::Base.transaction do
       deduct!(amount)
-      decrement!(:loan_amount, amount)
+      decrement!(:loan_amount,    amount)
+      decrement!(:sales_balance,  amount)
+      increment!(:credit_point,   amount)
+    end
+  end
+
+  # 信用ポイントで特典を交換する。同じ特典は1ユーザー1回のみ
+  def redeem_credit_benefit!(benefit_key)
+    benefit = CreditBenefit.find_by_key(benefit_key)
+    raise ArgumentError, "特典が見つかりません" unless benefit
+    raise ArgumentError, "既に交換済みの特典です" if credit_benefit_redemptions.exists?(benefit_key: benefit.key)
+    raise ArgumentError, "信用ポイントが不足しています（必要: #{benefit.cost_points}pt / 所持: #{credit_point}pt）" if credit_point < benefit.cost_points
+
+    ActiveRecord::Base.transaction do
+      decrement!(:credit_point,   benefit.cost_points)
+      increment!(:max_loan_bonus, benefit.max_loan_bonus)
+      credit_benefit_redemptions.create!(benefit_key: benefit.key, points_spent: benefit.cost_points)
     end
   end
 

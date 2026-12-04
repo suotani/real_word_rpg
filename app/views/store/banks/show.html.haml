@@ -26,6 +26,17 @@
               .fs-5.fw-bold= "#{number_with_delimiter(current_user.remaining_loan_capacity)}円"
 
       .card.shadow-sm.mb-4
+        .card-body
+          .row.text-center
+            .col-6
+              .text-muted.small 売上金（返済に使えます）
+              .fs-5.fw-bold.text-success= "#{number_with_delimiter(current_user.sales_balance)}円"
+            .col-6
+              .text-muted.small 信用ポイント
+              .fs-5.fw-bold= "#{number_with_delimiter(current_user.credit_point)}pt"
+          %p.text-muted.small.mb-0.mt-2= "返済した金額分のポイントが貯まります。#{link_to '特典と交換する', store_credit_benefits_path}"
+
+      .card.shadow-sm.mb-4
         .card-header.fw-bold 借り入れる
         .card-body
           - if current_user.remaining_loan_capacity > 0
@@ -36,17 +47,21 @@
                 .form-text 上限（残枠）: #{number_with_delimiter(current_user.remaining_loan_capacity)}円
               = f.submit '借り入れる', class: 'btn btn-primary w-100'
           - else
-            %p.text-muted.mb-0 借入上限（#{number_with_delimiter(User::MAX_LOAN)}円）に達しています。
+            %p.text-muted.mb-0 借入上限（#{number_with_delimiter(current_user.effective_max_loan)}円）に達しています。
 
       .card.shadow-sm
         .card-header.fw-bold 返済する
         .card-body
           - if current_user.in_debt?
-            = form_with url: repay_store_bank_path, method: :post, local: true do |f|
-              .mb-3
-                = f.label :amount, '返済額（円）', for: 'repay_amount', class: 'form-label'
-                = f.number_field :amount, id: 'repay_amount', class: 'form-control', min: 1, max: [current_user.loan_amount, current_user.balance].min, value: current_user.loan_amount
-                .form-text 借入残高: #{number_with_delimiter(current_user.loan_amount)}円 / 所持金: #{number_with_delimiter(current_user.balance)}円
-              = f.submit '返済する', class: 'btn btn-danger w-100'
+            - max_repayable = [current_user.loan_amount, current_user.balance, current_user.sales_balance].min
+            - if max_repayable > 0
+              = form_with url: repay_store_bank_path, method: :post, local: true do |f|
+                .mb-3
+                  = f.label :amount, '返済額（円）', for: 'repay_amount', class: 'form-label'
+                  = f.number_field :amount, id: 'repay_amount', class: 'form-control', min: 1, max: max_repayable, value: max_repayable
+                  .form-text 借入残高: #{number_with_delimiter(current_user.loan_amount)}円 / 所持金: #{number_with_delimiter(current_user.balance)}円 / 売上金: #{number_with_delimiter(current_user.sales_balance)}円
+                = f.submit '返済する', class: 'btn btn-danger w-100'
+            - else
+              %p.text-muted.mb-0 返済できる売上金がありません（売上金が貯まると返済できます）。
           - else
             %p.text-muted.mb-0 借入残高がありません。

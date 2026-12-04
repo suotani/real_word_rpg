@@ -134,17 +134,19 @@ RSpec.describe 'Store Scenario', type: :system do
     expect(store.stocks.reload.find_by(name: 'かぼちゃスープ')).to be_nil
     expect(user.reload.balance).to be > 49_800
 
-    # 銀行に返済する
-    # バッチ後残高 >= 50,300（49,800 + 500）なので 10,000円を返済
-    repay_amount = 10_000
-    balance_before_repay = user.reload.balance
+    # 銀行に返済する（返済できるのは売上金=バッチで得た500円分のみ）
+    repay_amount = user.reload.sales_balance
+    expect(repay_amount).to eq(500)
+    balance_before_repay = user.balance
     visit store_bank_path
     expect(page).to have_content('借入残高')
     fill_in '返済額（円）', with: repay_amount.to_s
     click_button '返済する'
-    expect(page).to have_content('10,000円を返済しました')
+    expect(page).to have_content('500円を返済しました')
     expect(user.reload.balance).to eq(balance_before_repay - repay_amount)
     expect(user.reload.loan_amount).to eq(250_000 - repay_amount)
+    expect(user.reload.sales_balance).to eq(0)
+    expect(user.reload.credit_point).to eq(repay_amount)
 
     # ログアウト
     visit root_path

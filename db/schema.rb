@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_04_001955) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_04_073917) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -89,6 +89,16 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_001955) do
     t.integer "communication_exp", default: 0
     t.integer "total_exp", default: 0
     t.integer "shop_point", default: 0
+  end
+
+  create_table "credit_benefit_redemptions", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "benefit_key", null: false
+    t.integer "points_spent", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "benefit_key"], name: "index_credit_benefit_redemptions_on_user_id_and_benefit_key", unique: true
+    t.index ["user_id"], name: "index_credit_benefit_redemptions_on_user_id"
   end
 
   create_table "employee_types", force: :cascade do |t|
@@ -469,6 +479,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_001955) do
     t.integer "balance", default: 0, null: false
     t.integer "loan_amount", default: 0, null: false
     t.boolean "admin", default: false, null: false
+    t.integer "sales_balance", default: 0, null: false
+    t.integer "credit_point", default: 0, null: false
+    t.integer "max_loan_bonus", default: 0, null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["town_id"], name: "index_users_on_town_id"
@@ -498,6 +511,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_001955) do
   add_foreign_key "baitos", "recipes"
   add_foreign_key "baitos", "stores"
   add_foreign_key "buisiness_times", "store_categories"
+  add_foreign_key "credit_benefit_redemptions", "users"
   add_foreign_key "item_category_store_categories", "item_categories"
   add_foreign_key "item_category_store_categories", "store_categories"
   add_foreign_key "item_sub_categories", "item_categories"

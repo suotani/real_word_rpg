@@ -49,7 +49,10 @@ RSpec.describe User, '銀行機能' do
   end
 
   describe '#repay!' do
-    before { user.borrow!(100_000) }
+    before do
+      user.borrow!(100_000)
+      user.update!(sales_balance: 100_000)
+    end
 
     context '残高・借入残高の範囲内で返済する場合' do
       it '残高と loan_amount が減少する' do
@@ -98,6 +101,56 @@ RSpec.describe User, '銀行機能' do
         expect { user.repay!(0) }.to raise_error(ArgumentError, /1円以上/)
       end
     end
+
+    context '売上金が不足している場合' do
+      before { user.update!(sales_balance: 10_000) }
+
+      it 'エラーになる' do
+        expect { user.repay!(30_000) }.to raise_error(ArgumentError, /売上金が不足しています/)
+      end
+
+      it 'エラー時に残高・loan_amount・sales_balance は変わらない' do
+        expect { user.repay!(30_000) }.to raise_error(ArgumentError)
+        expect(user.reload.balance).to eq(100_000)
+        expect(user.reload.loan_amount).to eq(100_000)
+        expect(user.reload.sales_balance).to eq(10_000)
+      end
+    end
+
+    it '返済額と同額の信用ポイントが付与される' do
+      expect { user.repay!(30_000) }.to change(user, :credit_point).by(30_000)
+    end
+
+    it '返済すると sales_balance が返済額だけ減る' do
+      user.repay!(30_000)
+      expect(user.sales_balance).to eq(70_000)
+    end
+  end
+
+  describe '#redeem_credit_benefit!' do
+    before { user.update!(credit_point: 1_000) }
+
+    it 'ポイントを消費して max_loan_bonus が増え、借入上限が上がる' do
+      user.redeem_credit_benefit!('max_loan_up')
+      expect(user.credit_point).to eq(0)
+      expect(user.max_loan_bonus).to eq(50_000)
+      expect(user.effective_max_loan).to eq(User::MAX_LOAN + 50_000)
+    end
+
+    it '同じ特典は2回交換できない' do
+      user.redeem_credit_benefit!('max_loan_up')
+      user.update!(credit_point: 1_000)
+      expect { user.redeem_credit_benefit!('max_loan_up') }.to raise_error(ArgumentError, /既に交換済み/)
+    end
+
+    it 'ポイントが不足しているとエラーになる' do
+      user.update!(credit_point: 999)
+      expect { user.redeem_credit_benefit!('max_loan_up') }.to raise_error(ArgumentError, /信用ポイントが不足しています/)
+    end
+
+    it '存在しない特典キーを指定するとエラーになる' do
+      expect { user.redeem_credit_benefit!('unknown') }.to raise_error(ArgumentError, /特典が見つかりません/)
+    end
   end
 
   describe '#remaining_loan_capacity' do
@@ -112,6 +165,7 @@ RSpec.describe User, '銀行機能' do
 
     it '返済すると残枠が回復する' do
       user.borrow!(80_000)
+      user.update!(sales_balance: 30_000)
       user.repay!(30_000)
       expect(user.remaining_loan_capacity).to eq(User::MAX_LOAN - 50_000)
     end

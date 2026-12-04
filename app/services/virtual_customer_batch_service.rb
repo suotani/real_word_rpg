@@ -98,6 +98,7 @@ class VirtualCustomerBatchService
             bonus_rate  = live.store&.employee_type&.virtual_sale_bonus_rate.to_f
             sale_amount = (live.price * (1 + bonus_rate)).round
             live.user&.increment!(:balance, sale_amount)
+            live.user&.increment!(:sales_balance, sale_amount)
             SalesLog.record_sale!(live.user, sale_amount, live.cost)
             live.destroy!
             count += 1

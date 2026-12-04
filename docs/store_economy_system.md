@@ -14,8 +14,9 @@
   → WholesaleItemsImporter が全 ItemSubCategory（グローバル）の初期在庫を price: 100円 で登録
 
 [銀行借り入れ] BanksController#borrow
-  → 最大 MAX_LOAN 円まで借り入れ可能。balance と loan_amount を同時に増減
-  → 返済は BanksController#repay（残高が足りなければ失敗）
+  → 最大 effective_max_loan（MAX_LOAN + max_loan_bonus）円まで借り入れ可能。balance と loan_amount を同時に増減
+  → 返済は BanksController#repay。売上金(sales_balance)からのみ返済可能(残高・借入残高・売上金のいずれかが
+    足りなければ失敗)。返済額と同額の credit_point が付与される
 
 [仕入れ] StoreActions#buy
   → 市場の Stock を選択 → 自分の Store（store_category が一致する）を選択 → 数量を入力
@@ -96,8 +97,20 @@
 ### 銀行
 
 - `/store/bank` で借り入れ・返済が可能
-- 最大借入額は `User::MAX_LOAN`
-- `borrow!`（残枠チェック）/ `repay!`（残高・借入残高チェック）が `User` モデルに定義済み
+- 最大借入額は `User::MAX_LOAN`（特典で加算された `max_loan_bonus` を含む実効値は `effective_max_loan`）
+- `borrow!`（残枠チェック、`balance`に入る）/ `repay!`（残高・借入残高・売上金チェック）が `User` モデルに定義済み
+- 返済は `sales_balance`（売上金、仮想顧客バッチの売上発生時に`balance`と並行して積まれる内訳カウンター）
+  の範囲内でのみ可能。返済成功時に `balance`・`sales_balance`・`loan_amount` が同額減り、`credit_point`
+  （信用ポイント）が返済額と同額増える
+- 既存の `SalesLog` の蓄積から `sales_balance` を一度だけ補完するバックフィルタスクが
+  `rake sales_balances:backfill_from_sales_logs`（`DRY_RUN=1`で確認可能）
+
+### 信用ポイント特典
+
+- `/store/credit_benefits` で `credit_point` を使って特典と交換できる（`redeem_credit_benefit!`）
+- 特典マスタは `CreditBenefit`（ActiveHash、`Category`と同パターン）。各特典は1ユーザー1回のみ交換可能
+  （交換履歴は `CreditBenefitRedemption` に記録、DBの一意制約でも二重交換を防止）
+- 第一弾: `max_loan_up`（1,000pt消費で`max_loan_bonus`に+50,000円、恒久効果）
 
 ### 店舗の作成
 
