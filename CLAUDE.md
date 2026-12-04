@@ -91,6 +91,8 @@ GMOコインAPIで実際の口座に発注する機能なので、他のゲー�
 
 `Adventurer` / `AdventurerEquipment` / `MaterialInventory` / `AdventureLog` /
 `EquipmentMaster`・`StageMaster`(ActiveHash)/ `AdventureChallengeService`(詳細は
-`docs/adventure_system.md`)。CharactorやStore経済(タウン・店舗)とは独立したミニゲームで、
-`User.balance`のみ共有する。冒険者に装備を購入・クラフトさせてステージに挑戦し、成功すると
+`docs/adventure_system.md`)。データモデルはCharactorやTown/Storeとは独立したミニゲームで、
+`User.balance`のみ共有するが、コントローラー・ビューは`store/`名前空間の中に置かれている
+(店舗経営シミュレーションのサイドバーからアクセス)。冒険者に装備を購入・クラフトさせて
+ステージに挑戦し、成功すると
 報奨金と特別な素材(ステージ固有)を得る。素材を使うとより強い装備をクラフトできる。

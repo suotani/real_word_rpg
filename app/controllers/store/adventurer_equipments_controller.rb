@@ -1,5 +1,4 @@
-class AdventurerEquipmentsController < ApplicationController
-  before_action :authenticate_user!
+class Store::AdventurerEquipmentsController < Store::ApplicationController
   before_action :set_adventurer
 
   def index
@@ -10,22 +9,22 @@ class AdventurerEquipmentsController < ApplicationController
 
   def purchase
     AdventurerEquipment.purchase!(@adventurer, params[:equipment_key])
-    redirect_to adventurer_adventurer_equipments_path(@adventurer), notice: '購入しました'
+    redirect_to store_adventurer_adventurer_equipments_path(@adventurer), notice: '購入しました'
   rescue ArgumentError => e
-    redirect_to adventurer_adventurer_equipments_path(@adventurer), alert: e.message
+    redirect_to store_adventurer_adventurer_equipments_path(@adventurer), alert: e.message
   end
 
   def craft
     AdventurerEquipment.craft!(@adventurer, params[:equipment_key])
-    redirect_to adventurer_adventurer_equipments_path(@adventurer), notice: '作成しました'
+    redirect_to store_adventurer_adventurer_equipments_path(@adventurer), notice: '作成しました'
   rescue ArgumentError => e
-    redirect_to adventurer_adventurer_equipments_path(@adventurer), alert: e.message
+    redirect_to store_adventurer_adventurer_equipments_path(@adventurer), alert: e.message
   end
 
   def equip
     equipment = @adventurer.adventurer_equipments.find(params[:id])
     equipment.equip!
-    redirect_to adventurer_adventurer_equipments_path(@adventurer), notice: "#{equipment.master.name}を装備しました"
+    redirect_to store_adventurer_adventurer_equipments_path(@adventurer), notice: "#{equipment.master.name}を装備しました"
   end
 
   private

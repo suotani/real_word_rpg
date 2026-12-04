@@ -11,7 +11,7 @@ RSpec.describe 'Adventurer Scenario', type: :system do
     sign_in user
 
     # 冒険者を作成
-    visit new_adventurer_path
+    visit new_store_adventurer_path
     fill_in '名前', with: 'テスト冒険者'
     click_button '仲間にする'
     expect(page).to have_content('テスト冒険者を仲間にしました')
@@ -19,7 +19,7 @@ RSpec.describe 'Adventurer Scenario', type: :system do
     adventurer = Adventurer.find_by!(name: 'テスト冒険者')
 
     # 武器・防具を購入
-    visit adventurer_adventurer_equipments_path(adventurer)
+    visit store_adventurer_adventurer_equipments_path(adventurer)
     within find('.card-title', text: '購入できる装備', exact_text: true).ancestor('.card') do
       click_button '購入する', match: :first # 木の剣(300円)
     end
@@ -37,7 +37,7 @@ RSpec.describe 'Adventurer Scenario', type: :system do
     allow_any_instance_of(AdventureChallengeService).to receive(:rand).with(100..300).and_return(200)
     allow_any_instance_of(AdventureChallengeService).to receive(:rand).with(1..2).and_return(2)
 
-    visit adventurer_path(adventurer)
+    visit store_adventurer_path(adventurer)
     within find('.card-title', text: 'ステージ', exact_text: true).ancestor('.card') do
       click_button '挑戦する', match: :first # 浅瀬の洞窟
     end
@@ -47,7 +47,7 @@ RSpec.describe 'Adventurer Scenario', type: :system do
 
     # 入手した素材でより強い装備をクラフト(鱗の鎧: deep_scale x5必要なので、もう3個追加しておく)
     MaterialInventory.add!(user, 'deep_scale', 3)
-    visit adventurer_adventurer_equipments_path(adventurer)
+    visit store_adventurer_adventurer_equipments_path(adventurer)
     within find('.card-title', text: '特別な素材で作れる装備', exact_text: true).ancestor('.card') do
       click_button '作成する', match: :first
     end

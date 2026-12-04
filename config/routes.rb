@@ -27,17 +27,6 @@ Rails.application.routes.draw do
   resources :experiences
   resources :shops, only: [:index, :create]
 
-  resources :adventurers, only: [:index, :new, :create, :show] do
-    resources :adventurer_equipments, only: [:index], path: 'equipments' do
-      collection do
-        post :purchase
-        post :craft
-      end
-      post :equip, on: :member
-    end
-    resources :stage_challenges, only: [:create]
-  end
-
   namespace :htmladmin do
     root to: "managed_htmls#index"
     resources :sources, only: [:edit, :update]
@@ -125,6 +114,16 @@ Rails.application.routes.draw do
     end
     resource  :virtual_customer_batch, only: [:show, :create]
     resource  :baito_batch, only: [:show, :create]
+    resources :adventurers, only: [:index, :new, :create, :show] do
+      resources :adventurer_equipments, only: [:index], path: 'equipments' do
+        collection do
+          post :purchase
+          post :craft
+        end
+        post :equip, on: :member
+      end
+      resources :stage_challenges, only: [:create]
+    end
     resources :item_sub_categories, only: [:index, :new, :create] do
       post :import_master, on: :collection
     end

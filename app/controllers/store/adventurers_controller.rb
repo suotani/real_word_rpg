@@ -1,6 +1,4 @@
-class AdventurersController < ApplicationController
-  before_action :authenticate_user!
-
+class Store::AdventurersController < Store::ApplicationController
   def index
     @adventurers = current_user.adventurers
   end
@@ -12,7 +10,7 @@ class AdventurersController < ApplicationController
   def create
     @adventurer = current_user.adventurers.new(adventurer_params)
     if @adventurer.save
-      redirect_to adventurer_path(@adventurer), notice: "#{@adventurer.name}を仲間にしました"
+      redirect_to store_adventurer_path(@adventurer), notice: "#{@adventurer.name}を仲間にしました"
     else
       flash.now[:alert] = @adventurer.errors.full_messages.join('、')
       render :new

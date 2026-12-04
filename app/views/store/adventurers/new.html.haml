@@ -6,7 +6,7 @@
       - if flash[:alert]
         .alert.alert-danger= flash[:alert]
 
-      = form_with model: @adventurer, url: adventurers_path, local: true do |f|
+      = form_with model: @adventurer, url: store_adventurers_path, local: true do |f|
         .mb-3
           = f.label :name, '名前', class: 'form-label'
           = f.text_field :name, class: 'form-control'

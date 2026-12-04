@@ -1,6 +1,9 @@
 # 冒険者システム
 
-Charactor（現実タスク管理用キャラ）やStore経済（タウン・店舗）とは独立した、装備・ステージ挑戦・クラフトのミニゲーム。通貨は `User.balance` を共有する以外、両システムとは無関係。
+Charactor（現実タスク管理用キャラ）とは無関係の、装備・ステージ挑戦・クラフトのミニゲーム。
+データモデル(`Adventurer`等)はTown/Storeに紐付かず独立しているが、画面・ルーティングは
+店舗経営シミュレーション(`store/`名前空間)の中に置かれている。通貨は `User.balance` を
+店舗経済と共有する。
 
 ## 概要
 
@@ -9,19 +12,19 @@ Charactor（現実タスク管理用キャラ）やStore経済（タウン・店
 ## 経済フロー
 
 ```
-[冒険者を迎える] AdventurersController#create
+[冒険者を迎える] Store::AdventurersController#create
   → Adventurer を1件作成(他ユーザーのstore経済・Charactorとは無関係)
 
-[装備購入] AdventurerEquipmentsController#purchase → AdventurerEquipment.purchase!
+[装備購入] Store::AdventurerEquipmentsController#purchase → AdventurerEquipment.purchase!
   → EquipmentMaster(purchasable? = priceが設定されている)から選択
   → User.balance から price を deduct!
   → AdventurerEquipment を1件create!(equipped: false)
 
-[装備する] AdventurerEquipmentsController#equip → AdventurerEquipment#equip!
+[装備する] Store::AdventurerEquipmentsController#equip → AdventurerEquipment#equip!
   → 同じslot(weapon/armor)の他の所持装備のequippedをfalseに戻し、選んだものだけequipped: trueにする
   → 1冒険者につき武器1つ・防具1つまで同時装備可能(スロットごとに1つ)
 
-[ステージ挑戦] StageChallengesController#create → AdventureChallengeService
+[ステージ挑戦] Store::StageChallengesController#create → AdventureChallengeService
   → 即時判定(セーブ/ロード式)。Adventurer#total_powerとStageMaster#difficultyから成功率を算出し、
     その場でランダムに成功/失敗を決める
   → 成功率 = clamp(50% + (総戦闘力 - 難易度) × 5%, 5%, 95%)
@@ -31,7 +34,7 @@ Charactor（現実タスク管理用キャラ）やStore経済（タウン・店
   → 失敗時: 何も得られない(装備ロスト等のペナルティなし)
   → 結果はAdventureLogに1件記録(成否に関わらず)
 
-[装備クラフト] AdventurerEquipmentsController#craft → AdventurerEquipment.craft!
+[装備クラフト] Store::AdventurerEquipmentsController#craft → AdventurerEquipment.craft!
   → EquipmentMaster(craftable? = material_keyが設定されている)から選択
   → MaterialInventory.consume!でmaterial_count分の素材を消費
   → AdventurerEquipment を1件create!(購入と同様、equipped: false)
@@ -100,16 +103,20 @@ material_count integer  optional  - 成功時のみ
 
 ## ルーティング
 
+`store/`名前空間の中に配置(店舗経営シミュレーションのサイドバー「その他」→「冒険者」からアクセス)。
+
 ```ruby
-resources :adventurers, only: [:index, :new, :create, :show] do
-  resources :adventurer_equipments, only: [:index], path: 'equipments' do
-    collection do
-      post :purchase
-      post :craft
+namespace :store do
+  resources :adventurers, only: [:index, :new, :create, :show] do
+    resources :adventurer_equipments, only: [:index], path: 'equipments' do
+      collection do
+        post :purchase
+        post :craft
+      end
+      post :equip, on: :member
     end
-    post :equip, on: :member
+    resources :stage_challenges, only: [:create]
   end
-  resources :stage_challenges, only: [:create]
 end
 ```
 

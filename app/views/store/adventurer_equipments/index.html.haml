@@ -1,7 +1,7 @@
 .container.py-4
   .d-flex.justify-content-between.align-items-center.mb-4
     %h1.mb-0= "#{@adventurer.name}の装備"
-    = link_to '戻る', adventurer_path(@adventurer), class: 'btn btn-outline-secondary'
+    = link_to '戻る', store_adventurer_path(@adventurer), class: 'btn btn-outline-secondary'
 
   - if flash[:notice]
     .alert.alert-success= flash[:notice]
@@ -40,7 +40,7 @@
                   - if owned.equipped
                     %span.badge.bg-success 装備中
                   - else
-                    = form_with url: equip_adventurer_adventurer_equipment_path(@adventurer, owned), method: :post, local: true do |f|
+                    = form_with url: equip_store_adventurer_adventurer_equipment_path(@adventurer, owned), method: :post, local: true do |f|
                       = f.submit '装備する', class: 'btn btn-primary btn-sm'
 
   .card.shadow-sm.mb-4
@@ -66,7 +66,7 @@
                   = "power #{master.power}"
               %td= "#{number_with_delimiter(master.price)}円"
               %td
-                = form_with url: purchase_adventurer_adventurer_equipments_path(@adventurer), method: :post, local: true do |f|
+                = form_with url: purchase_store_adventurer_adventurer_equipments_path(@adventurer), method: :post, local: true do |f|
                   = f.hidden_field :equipment_key, value: master.key
                   - if current_user.balance >= master.price
                     = f.submit '購入する', class: 'btn btn-outline-primary btn-sm'
@@ -98,7 +98,7 @@
                   = "power #{master.power}"
               %td= "#{stage&.material_name || master.material_key} ×#{master.material_count}（所持: #{owned_count}）"
               %td
-                = form_with url: craft_adventurer_adventurer_equipments_path(@adventurer), method: :post, local: true do |f|
+                = form_with url: craft_store_adventurer_adventurer_equipments_path(@adventurer), method: :post, local: true do |f|
                   = f.hidden_field :equipment_key, value: master.key
                   - if owned_count >= master.material_count
                     = f.submit '作成する', class: 'btn btn-outline-primary btn-sm'
