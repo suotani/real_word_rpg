@@ -48,4 +48,31 @@ RSpec.describe Adventurer do
       end
     end
   end
+
+  describe '#challenges_remaining_today' do
+    it '本日の挑戦が0件なら上限(3)がそのまま残る' do
+      expect(adventurer.challenges_remaining_today).to eq(3)
+    end
+
+    it '本日の挑戦回数の分だけ減る(成否は問わない)' do
+      create(:adventure_log, adventurer:, success: true)
+      create(:adventure_log, adventurer:, success: false)
+      expect(adventurer.challenges_remaining_today).to eq(1)
+    end
+
+    it '上限に達すると0になり、それ以上減らない' do
+      create_list(:adventure_log, 4, adventurer:)
+      expect(adventurer.challenges_remaining_today).to eq(0)
+    end
+
+    it '別の日の挑戦はカウントされない' do
+      create(:adventure_log, adventurer:, created_at: 1.day.ago)
+      expect(adventurer.challenges_remaining_today).to eq(3)
+    end
+
+    it '別の冒険者の挑戦はカウントされない' do
+      create(:adventure_log, adventurer: create(:adventurer))
+      expect(adventurer.challenges_remaining_today).to eq(3)
+    end
+  end
 end

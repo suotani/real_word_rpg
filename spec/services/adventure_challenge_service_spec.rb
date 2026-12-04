@@ -50,4 +50,22 @@ RSpec.describe AdventureChallengeService do
       expect { described_class.new(adventurer, 'unknown_stage') }.to raise_error(ArgumentError, /ステージが見つかりません/)
     end
   end
+
+  context '本日の挑戦回数が上限(3回)に達している場合' do
+    before { create_list(:adventure_log, 3, adventurer:) }
+
+    it 'エラーになり、新たなログは作られない' do
+      expect { described_class.challenge!(adventurer, 'shallow_cave') }
+        .to raise_error(ArgumentError, /本日の挑戦回数/)
+      expect(AdventureLog.count).to eq(3)
+    end
+  end
+
+  context '本日の挑戦回数が上限未満の場合' do
+    before { create_list(:adventure_log, 2, adventurer:) }
+
+    it '挑戦できる' do
+      expect { described_class.challenge!(adventurer, 'shallow_cave') }.to change(AdventureLog, :count).by(1)
+    end
+  end
 end

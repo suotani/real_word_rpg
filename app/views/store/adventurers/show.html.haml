@@ -37,7 +37,10 @@
 
   .card.shadow-sm.mb-4
     .card-body
-      %h5.card-title.mb-3 ステージ
+      .d-flex.justify-content-between.align-items-center.mb-3
+        %h5.card-title.mb-0 ステージ
+        - remaining = @adventurer.challenges_remaining_today
+        %span.badge{class: remaining > 0 ? 'bg-secondary' : 'bg-danger'}= "本日の残り挑戦回数: #{remaining}/#{Adventurer::MAX_CHALLENGES_PER_DAY}"
       - @stages.each do |stage|
         .d-flex.justify-content-between.align-items-center.border-bottom.py-2
           %div
@@ -45,9 +48,12 @@
             %span.text-muted.small.ms-2= "難易度#{stage.difficulty} / 弱点:#{EquipmentMaster::ELEMENTS[stage.weak_element]} 耐性:#{EquipmentMaster::ELEMENTS[stage.resist_element]}"
             %br
             %span.text-muted.small= "報酬: #{stage.reward_money_min}〜#{stage.reward_money_max}円 + #{stage.material_name}"
-          = form_with url: store_adventurer_stage_challenges_path(@adventurer), method: :post, local: true do |f|
-            = f.hidden_field :stage_key, value: stage.key
-            = f.submit '挑戦する', class: 'btn btn-danger btn-sm'
+          - if remaining > 0
+            = form_with url: store_adventurer_stage_challenges_path(@adventurer), method: :post, local: true do |f|
+              = f.hidden_field :stage_key, value: stage.key
+              = f.submit '挑戦する', class: 'btn btn-danger btn-sm'
+          - else
+            %button.btn.btn-outline-secondary.btn-sm{disabled: true} 本日は挑戦できません
 
   .card.shadow-sm
     .card-body

@@ -19,6 +19,10 @@ class AdventureChallengeService
   end
 
   def challenge!
+    if @adventurer.challenges_remaining_today <= 0
+      raise ArgumentError, "本日の挑戦回数(#{Adventurer::MAX_CHALLENGES_PER_DAY}回)を使い切っています"
+    end
+
     power = @adventurer.total_power(@stage)
     success = rand < success_rate(power)
 

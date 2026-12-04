@@ -25,6 +25,9 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
   → 1冒険者につき武器1つ・防具1つまで同時装備可能(スロットごとに1つ)
 
 [ステージ挑戦] Store::StageChallengesController#create → AdventureChallengeService
+  → 1冒険者につき1日(Date.current)に挑戦できる回数は合計3回まで(Adventurer::MAX_CHALLENGES_PER_DAY)。
+    どのステージに挑戦しても、成否に関わらずAdventureLogの件数としてカウントする。
+    上限に達している場合はArgumentErrorになり、新たなログは作られない
   → 即時判定(セーブ/ロード式)。Adventurer#total_powerとStageMaster#difficultyから成功率を算出し、
     その場でランダムに成功/失敗を決める
   → 成功率 = clamp(50% + (総戦闘力 - 難易度) × 5%, 5%, 95%)
@@ -65,6 +68,8 @@ name     string   - 冒険者の名前
 - `has_many :adventurer_equipments` / `has_many :adventure_logs`
 - `#equipped(slot)` — 指定slotで現在equipped: trueの装備を返す
 - `#total_power(stage)` — 指定ステージに対する総戦闘力(属性相性込み)を返す
+- `MAX_CHALLENGES_PER_DAY = 3` — 1日に挑戦できる回数の上限(どのステージでも合計)
+- `#challenges_today_count` / `#challenges_remaining_today` — 本日の挑戦回数・残り回数
 
 ### AdventurerEquipment（所持装備の個体）
 
