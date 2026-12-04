@@ -1,8 +1,12 @@
 class Admin::StockHoldingsController < Admin::ApplicationController
   def index
     @holdings = StockHolding.all
-    @latest_prices = @holdings.index_with { |h| YahooFinanceClient.latest_close(h.code) }
     @sell_thresholds = @holdings.index_with { |h| StockScreeningRun.latest_sell_threshold_price(h.code) }
+  end
+
+  def refresh_prices
+    StockHolding.refresh_all_prices!
+    redirect_to admin_stock_holdings_path, notice: '保有株の現在価格を更新しました'
   end
 
   def update

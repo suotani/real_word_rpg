@@ -1,9 +1,11 @@
 .d-flex.justify-content-between.align-items-center.mb-4
   %h2 保有株
+  = button_to '現在価格を更新', refresh_prices_admin_stock_holdings_path, method: :post, class: 'btn btn-primary'
 
 %p.text-muted
   割安株スクリーニングの詳細画面(「購入登録」ボタン)から登録した銘柄の一覧。どのスクリーニング結果
-  (Run)を見ていても、ここでは実際に買った価格・日時を基準に変動率を表示する。
+  (Run)を見ていても、ここでは実際に買った価格・日時を基準に変動率を表示する。「現在価格を更新」ボタンを
+  押すまで値は更新されない(ページを開くだけでは外部APIへ問い合わせない)。
 
 - if @holdings.any?
   .table-responsive
@@ -20,9 +22,8 @@
           %th 操作
       %tbody
         - @holdings.each do |h|
-          - current_price = @latest_prices[h]
           - threshold = @sell_thresholds[h]
-          - sell_time = StockScreeningRun.sell_time?('price' => h.bought_price, 'latest_price' => current_price, 'sell_threshold_price' => threshold)
+          - sell_time = StockScreeningRun.sell_time?('price' => h.bought_price, 'latest_price' => h.latest_price, 'sell_threshold_price' => threshold)
           %tr{class: sell_time ? 'table-danger' : nil}
             %td= h.code
             %td.fw-bold= h.name
@@ -32,14 +33,17 @@
                 = f.number_field :bought_price, step: 'any', min: 0, class: 'form-control form-control-sm', style: 'width: 7em;'
                 = f.submit '更新', class: 'btn btn-sm btn-outline-secondary'
             %td= l(h.bought_at, format: :long)
-            - if current_price
-              %td= "#{current_price}円"
-              - pct = h.price_change_pct(current_price)
+            - if h.latest_price
+              %td
+                = "#{h.latest_price}円"
+                %br
+                %span.text-muted.small= "#{l(h.price_checked_at, format: :long)}時点"
+              - pct = h.price_change_pct
               %td
                 %span{class: pct > 0 ? 'text-danger fw-bold' : (pct < 0 ? 'text-success fw-bold' : nil)}
                   = "#{pct > 0 ? '+' : ''}#{pct}%"
             - else
-              %td.text-muted 取得失敗
+              %td.text-muted 未確認
               %td.text-muted -
             %td
               - if threshold

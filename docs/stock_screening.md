@@ -59,6 +59,11 @@
   Runをまたいで一覧できる。購入価格は一覧上のフォームから直接修正可能(実際の約定価格が
   登録時の価格と違う場合などに手動補正する想定)。「保有をやめる」で削除(売却記録などは持たず、保有中かどうかの
   有無だけを管理するシンプルな作り)。
+- 現在価格は`StockHolding`の`latest_price`/`price_checked_at`に保存する(ページを開くだけでは
+  外部APIを呼ばない)。画面上部の「現在価格を更新」ボタン(`POST /admin/stock_holdings/refresh_prices`、
+  `StockHolding.refresh_all_prices!`)を押した時だけ、全保有銘柄まとめてYahoo Financeに
+  問い合わせて保存する(`StockScreeningRun#refresh_prices!`と同じ設計)。取得に失敗した銘柄は
+  既存の値を保持する(一時的なAPI失敗で表示が消えないようにするため)。未確認の銘柄は「未確認」表示。
 - 保有株一覧にも「売り時の目安」列がある。`StockHolding`自体は`sell_threshold_price`を持たないため、
   `StockScreeningRun.latest_sell_threshold_price(code)`で該当コードを含む**最新のRun**から
   値を探して使う(ファンダメンタルズ更新等でRunごとに多少変わりうるので、最新の値を
