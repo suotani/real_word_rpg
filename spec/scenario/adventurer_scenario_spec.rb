@@ -7,7 +7,7 @@ RSpec.describe 'Adventurer Scenario', type: :system do
   # 3. ステージに挑戦する(成功するまでrandを固定して確実に成功させる)
   # 4. 入手した特別な素材でより強い装備をクラフトし、装備し直す
   it 'ユーザーが冒険者を作り、装備を購入・クラフトしてステージに挑戦できる' do
-    user = create(:user, balance: 10_000, credit_point: 100)
+    user = create(:user, balance: 10_000, credit_point: 2_000)
     sign_in user
 
     # 冒険者を作成

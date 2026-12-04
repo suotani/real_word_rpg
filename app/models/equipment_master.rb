@@ -7,6 +7,11 @@
 class EquipmentMaster < ActiveHash::Base
   SLOTS = %w[weapon armor].freeze
 
+  # 信用ポイントコスト = power × この係数。power単体(8〜35)だと信用ポイント特典
+  # (例: 借入上限上昇1,000pt)に対して桁違いに安く、実質無視できる額になってしまうため、
+  # 装備の強さに応じて経済的に意味のある負荷になるよう倍率をかける
+  CREDIT_POINT_COST_MULTIPLIER = 20
+
   ELEMENTS = {
     'fire' => '火',
     'water' => '水',
@@ -60,9 +65,9 @@ class EquipmentMaster < ActiveHash::Base
     EquipmentMaster.find_by_key(required_equipment_key)
   end
 
-  # 購入・クラフトに必要な信用ポイント(credit_point)。強い装備ほど多く必要(powerと同値)
+  # 購入・クラフトに必要な信用ポイント(credit_point)。強い装備ほど多く必要
   def credit_point_cost
-    power
+    power * CREDIT_POINT_COST_MULTIPLIER
   end
 
   def element_label
