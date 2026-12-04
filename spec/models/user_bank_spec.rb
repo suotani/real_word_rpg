@@ -51,7 +51,7 @@ RSpec.describe User, '銀行機能' do
   describe '#repay!' do
     before do
       user.borrow!(100_000)
-      user.update!(sales_balance: 100_000)
+      user.update!(profit_balance: 100_000)
     end
 
     context '残高・借入残高の範囲内で返済する場合' do
@@ -102,18 +102,18 @@ RSpec.describe User, '銀行機能' do
       end
     end
 
-    context '売上金が不足している場合' do
-      before { user.update!(sales_balance: 10_000) }
+    context '利益が不足している場合' do
+      before { user.update!(profit_balance: 10_000) }
 
       it 'エラーになる' do
-        expect { user.repay!(30_000) }.to raise_error(ArgumentError, /売上金が不足しています/)
+        expect { user.repay!(30_000) }.to raise_error(ArgumentError, /利益が不足しています/)
       end
 
-      it 'エラー時に残高・loan_amount・sales_balance は変わらない' do
+      it 'エラー時に残高・loan_amount・profit_balance は変わらない' do
         expect { user.repay!(30_000) }.to raise_error(ArgumentError)
         expect(user.reload.balance).to eq(100_000)
         expect(user.reload.loan_amount).to eq(100_000)
-        expect(user.reload.sales_balance).to eq(10_000)
+        expect(user.reload.profit_balance).to eq(10_000)
       end
     end
 
@@ -121,9 +121,9 @@ RSpec.describe User, '銀行機能' do
       expect { user.repay!(30_000) }.to change(user, :credit_point).by(30_000)
     end
 
-    it '返済すると sales_balance が返済額だけ減る' do
+    it '返済すると profit_balance が返済額だけ減る' do
       user.repay!(30_000)
-      expect(user.sales_balance).to eq(70_000)
+      expect(user.profit_balance).to eq(70_000)
     end
   end
 
@@ -165,7 +165,7 @@ RSpec.describe User, '銀行機能' do
 
     it '返済すると残枠が回復する' do
       user.borrow!(80_000)
-      user.update!(sales_balance: 30_000)
+      user.update!(profit_balance: 30_000)
       user.repay!(30_000)
       expect(user.remaining_loan_capacity).to eq(User::MAX_LOAN - 50_000)
     end

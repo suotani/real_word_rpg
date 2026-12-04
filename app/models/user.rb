@@ -25,7 +25,7 @@ class User < ApplicationRecord
   validates :name, presence: true, uniqueness: true
   validates :balance, numericality: { greater_than_or_equal_to: 0 }
   validates :loan_amount, numericality: { greater_than_or_equal_to: 0 }
-  validates :sales_balance, numericality: { greater_than_or_equal_to: 0 }
+  validates :profit_balance, numericality: { greater_than_or_equal_to: 0 }
   validates :credit_point, numericality: { greater_than_or_equal_to: 0 }
 
   def afford?(amount)
@@ -58,17 +58,17 @@ class User < ApplicationRecord
     end
   end
 
-  # 返済は売上金(sales_balance)からのみ可能。返済額と同額の信用ポイントが付与される
+  # 返済は利益(profit_balance)からのみ可能。返済額と同額の信用ポイントが付与される
   def repay!(amount)
     raise ArgumentError, "返済額が借入残高を超えています" if amount > loan_amount
     raise ArgumentError, "残高が不足しています"          unless afford?(amount)
-    raise ArgumentError, "売上金が不足しています（売上金: #{sales_balance}円）" if amount > sales_balance
+    raise ArgumentError, "利益が不足しています（利益: #{profit_balance}円）" if amount > profit_balance
     raise ArgumentError, "返済額は1円以上を指定してください" if amount < 1
     ActiveRecord::Base.transaction do
       deduct!(amount)
-      decrement!(:loan_amount,    amount)
-      decrement!(:sales_balance,  amount)
-      increment!(:credit_point,   amount)
+      decrement!(:loan_amount,     amount)
+      decrement!(:profit_balance,  amount)
+      increment!(:credit_point,    amount)
     end
   end
 

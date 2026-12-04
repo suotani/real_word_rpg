@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_04_073917) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_04_082456) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -479,7 +479,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_073917) do
     t.integer "balance", default: 0, null: false
     t.integer "loan_amount", default: 0, null: false
     t.boolean "admin", default: false, null: false
-    t.integer "sales_balance", default: 0, null: false
+    t.integer "profit_balance", default: 0, null: false
     t.integer "credit_point", default: 0, null: false
     t.integer "max_loan_bonus", default: 0, null: false
     t.index ["email"], name: "index_users_on_email", unique: true

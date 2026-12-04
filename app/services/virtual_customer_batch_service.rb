@@ -97,8 +97,9 @@ class VirtualCustomerBatchService
             # 従業員（例: 敏腕バイヤー）による仮想顧客への売上ブースト
             bonus_rate  = live.store&.employee_type&.virtual_sale_bonus_rate.to_f
             sale_amount = (live.price * (1 + bonus_rate)).round
+            profit = [sale_amount - live.cost, 0].max
             live.user&.increment!(:balance, sale_amount)
-            live.user&.increment!(:sales_balance, sale_amount)
+            live.user&.increment!(:profit_balance, profit)
             SalesLog.record_sale!(live.user, sale_amount, live.cost)
             live.destroy!
             count += 1

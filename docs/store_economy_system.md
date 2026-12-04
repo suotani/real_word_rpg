@@ -15,7 +15,7 @@
 
 [銀行借り入れ] BanksController#borrow
   → 最大 effective_max_loan（MAX_LOAN + max_loan_bonus）円まで借り入れ可能。balance と loan_amount を同時に増減
-  → 返済は BanksController#repay。売上金(sales_balance)からのみ返済可能(残高・借入残高・売上金のいずれかが
+  → 返済は BanksController#repay。利益(profit_balance)からのみ返済可能(残高・借入残高・利益のいずれかが
     足りなければ失敗)。返済額と同額の credit_point が付与される
 
 [仕入れ] StoreActions#buy
@@ -43,6 +43,7 @@
   → 店舗オーナー（ユーザー）ごとに独立した仮想購入者 20人（所持金 500〜3000円 ランダム）が購入を試みる
   → 購入優先順位は「魅力度」（高い順）。魅力度 < 0.5 の商品は購入対象外
   → 売れたら出品者の balance を increment!（従業員が virtual_sale_bonus_rate を持てば売却額に上乗せ） + SalesLog に記録 → Stock を destroy
+  → 同時に profit_balance（売却額 - cost、0未満にはしない）も increment!（銀行返済の原資になる）
   → 共有プールの購入処理後、従業員（例: 看板娘）が extra_customer_count を持つ店舗ごとに、その店舗の残り在庫だけを対象にした追加ウェーブを実行（所持金レンジは bonus_customer_balance_multiplier 倍）
 
 [市場価格変動バッチ] MarketPriceFluctuationService
@@ -98,12 +99,12 @@
 
 - `/store/bank` で借り入れ・返済が可能
 - 最大借入額は `User::MAX_LOAN`（特典で加算された `max_loan_bonus` を含む実効値は `effective_max_loan`）
-- `borrow!`（残枠チェック、`balance`に入る）/ `repay!`（残高・借入残高・売上金チェック）が `User` モデルに定義済み
-- 返済は `sales_balance`（売上金、仮想顧客バッチの売上発生時に`balance`と並行して積まれる内訳カウンター）
-  の範囲内でのみ可能。返済成功時に `balance`・`sales_balance`・`loan_amount` が同額減り、`credit_point`
-  （信用ポイント）が返済額と同額増える
-- 既存の `SalesLog` の蓄積から `sales_balance` を一度だけ補完するバックフィルタスクが
-  `rake sales_balances:backfill_from_sales_logs`（`DRY_RUN=1`で確認可能）
+- `borrow!`（残枠チェック、`balance`に入る）/ `repay!`（残高・借入残高・利益チェック）が `User` モデルに定義済み
+- 返済は `profit_balance`（利益、仮想顧客バッチの売上発生時に`balance`と並行して積まれる内訳カウンター。
+  売却額からcostを引いた分で0未満にはしない）の範囲内でのみ可能。返済成功時に `balance`・`profit_balance`・
+  `loan_amount` が同額減り、`credit_point`（信用ポイント）が返済額と同額増える
+- 既存の `SalesLog` の蓄積から `profit_balance` を一度だけ補完するバックフィルタスクが
+  `rake profit_balances:backfill_from_sales_logs`（`DRY_RUN=1`で確認可能）
 
 ### 信用ポイント特典
 
