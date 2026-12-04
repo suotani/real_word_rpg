@@ -1,14 +1,15 @@
 require 'rails_helper'
 
 RSpec.describe AdventurerEquipment do
-  let(:user) { create(:user, balance: 1_000) }
+  let(:user) { create(:user, balance: 1_000, credit_point: 100) }
   let(:adventurer) { create(:adventurer, user:) }
 
   describe '.purchase!' do
-    context '所持金が足りている場合' do
-      it '残高が減り、装備が1つ作られる' do
-        described_class.purchase!(adventurer, 'wooden_sword') # price: 300
+    context '所持金・信用ポイントともに足りている場合' do
+      it '残高・信用ポイントが減り、装備が1つ作られる' do
+        described_class.purchase!(adventurer, 'wooden_sword') # price: 300, credit_point_cost: 10(power)
         expect(user.reload.balance).to eq(700)
+        expect(user.credit_point).to eq(90)
         expect(adventurer.adventurer_equipments.count).to eq(1)
         expect(adventurer.adventurer_equipments.first.slot).to eq('weapon')
       end
@@ -23,6 +24,17 @@ RSpec.describe AdventurerEquipment do
       end
     end
 
+    context '信用ポイントが不足している場合' do
+      it 'エラーになり、残高も装備も変わらない' do
+        user.update!(credit_point: 5) # wooden_swordのcredit_point_cost(10)未満
+        expect { described_class.purchase!(adventurer, 'wooden_sword') }
+          .to raise_error(ArgumentError, /信用ポイントが不足しています/)
+        expect(user.reload.balance).to eq(1_000)
+        expect(user.credit_point).to eq(5)
+        expect(adventurer.adventurer_equipments.count).to eq(0)
+      end
+    end
+
     context 'クラフト専用装備を購入しようとした場合' do
       it 'エラーになる' do
         expect { described_class.purchase!(adventurer, 'scorching_blade') }
@@ -32,17 +44,32 @@ RSpec.describe AdventurerEquipment do
   end
 
   describe '.craft!' do
-    # scorching_blade(灼熱の大剣)の素材: scorching_shard x5 + flame_sword(火炎の剣)1つ
-    context '特別な素材・下位装備ともに足りている場合' do
-      it '両方が消費され、装備が1つ作られる' do
+    # scorching_blade(灼熱の大剣)の素材: scorching_shard x5 + flame_sword(火炎の剣)1つ + credit_point 35pt(power)
+    context '特別な素材・下位装備・信用ポイントすべて足りている場合' do
+      it 'すべてが消費され、装備が1つ作られる' do
         MaterialInventory.add!(user, 'scorching_shard', 5)
         flame_sword = create(:adventurer_equipment, adventurer:, equipment_key: 'flame_sword', slot: 'weapon')
 
         described_class.craft!(adventurer, 'scorching_blade')
 
         expect(MaterialInventory.find_by(user:, material_key: 'scorching_shard').quantity).to eq(0)
+        expect(user.reload.credit_point).to eq(65) # 100 - 35(power)
         expect(AdventurerEquipment.exists?(flame_sword.id)).to be false
         expect(adventurer.adventurer_equipments.where(equipment_key: 'scorching_blade').count).to eq(1)
+      end
+    end
+
+    context '信用ポイントが不足している場合' do
+      it 'エラーになり、素材も下位装備も消費されない' do
+        user.update!(credit_point: 10) # scorching_bladeのcredit_point_cost(35)未満
+        MaterialInventory.add!(user, 'scorching_shard', 5)
+        flame_sword = create(:adventurer_equipment, adventurer:, equipment_key: 'flame_sword', slot: 'weapon')
+
+        expect { described_class.craft!(adventurer, 'scorching_blade') }
+          .to raise_error(ArgumentError, /信用ポイントが不足しています/)
+        expect(MaterialInventory.find_by(user:, material_key: 'scorching_shard').quantity).to eq(5)
+        expect(AdventurerEquipment.exists?(flame_sword.id)).to be true
+        expect(adventurer.adventurer_equipments.where(equipment_key: 'scorching_blade').count).to eq(0)
       end
     end
 

@@ -6,7 +6,7 @@ class AdventurerEquipment < ApplicationRecord
   validates :equipment_key, presence: true
   validates :slot, inclusion: { in: EquipmentMaster::SLOTS }
 
-  # 購入(User.balanceから支払う)
+  # 購入(User.balanceと信用ポイントの両方を消費する)
   def self.purchase!(adventurer, equipment_key)
     master = EquipmentMaster.find_by_key(equipment_key)
     raise ArgumentError, '装備が見つかりません' unless master
@@ -14,18 +14,23 @@ class AdventurerEquipment < ApplicationRecord
 
     user = adventurer.user
     raise ArgumentError, '所持金が不足しています' unless user.afford?(master.price)
+    raise ArgumentError, "信用ポイントが不足しています（必要: #{master.credit_point_cost}pt）" if user.credit_point < master.credit_point_cost
 
     ActiveRecord::Base.transaction do
       user.deduct!(master.price)
+      user.decrement!(:credit_point, master.credit_point_cost)
       adventurer.adventurer_equipments.create!(equipment_key: master.key, slot: master.slot)
     end
   end
 
-  # クラフト(特別な素材=MaterialInventoryに加えて、下位装備(required_equipment_key)の所持個体を1つ消費する)
+  # クラフト(特別な素材・信用ポイントに加えて、下位装備(required_equipment_key)の所持個体を1つ消費する)
   def self.craft!(adventurer, equipment_key)
     master = EquipmentMaster.find_by_key(equipment_key)
     raise ArgumentError, '装備が見つかりません' unless master
     raise ArgumentError, 'この装備はクラフトできません' unless master.craftable?
+
+    user = adventurer.user
+    raise ArgumentError, "信用ポイントが不足しています（必要: #{master.credit_point_cost}pt）" if user.credit_point < master.credit_point_cost
 
     required_material = nil
     if master.required_equipment_key.present?
@@ -36,7 +41,8 @@ class AdventurerEquipment < ApplicationRecord
     end
 
     ActiveRecord::Base.transaction do
-      MaterialInventory.consume!(adventurer.user, master.material_key, master.material_count)
+      MaterialInventory.consume!(user, master.material_key, master.material_count)
+      user.decrement!(:credit_point, master.credit_point_cost)
       required_material&.destroy!
       adventurer.adventurer_equipments.create!(equipment_key: master.key, slot: master.slot)
     end

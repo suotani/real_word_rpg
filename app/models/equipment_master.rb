@@ -60,6 +60,11 @@ class EquipmentMaster < ActiveHash::Base
     EquipmentMaster.find_by_key(required_equipment_key)
   end
 
+  # 購入・クラフトに必要な信用ポイント(credit_point)。強い装備ほど多く必要(powerと同値)
+  def credit_point_cost
+    power
+  end
+
   def element_label
     ELEMENTS.fetch(element, element)
   end

@@ -10,7 +10,8 @@
 
   .card.shadow-sm.mb-4
     .card-body
-      %p.mb-0 所持金: #{number_with_delimiter(current_user.balance)}円
+      %p.mb-1 所持金: #{number_with_delimiter(current_user.balance)}円
+      %p.mb-0 信用ポイント: #{number_with_delimiter(current_user.credit_point)}pt
 
   .card.shadow-sm.mb-4
     .card-body
@@ -53,9 +54,11 @@
             %th 名前
             %th 性能
             %th 価格
+            %th 必要な信用ポイント
             %th
         %tbody
           - @equipment_masters.select(&:purchasable?).each do |master|
+            - affordable = current_user.balance >= master.price && current_user.credit_point >= master.credit_point_cost
             %tr
               %td= master.slot == 'weapon' ? '武器' : '防具'
               %td= master.name
@@ -65,13 +68,14 @@
                 - else
                   = "power #{master.power}"
               %td= "#{number_with_delimiter(master.price)}円"
+              %td= "#{number_with_delimiter(master.credit_point_cost)}pt"
               %td
                 = form_with url: purchase_store_adventurer_adventurer_equipments_path(@adventurer), method: :post, local: true do |f|
                   = f.hidden_field :equipment_key, value: master.key
-                  - if current_user.balance >= master.price
+                  - if affordable
                     = f.submit '購入する', class: 'btn btn-outline-primary btn-sm'
                   - else
-                    %button.btn.btn-outline-secondary.btn-sm{disabled: true} 所持金不足
+                    %button.btn.btn-outline-secondary.btn-sm{disabled: true} 不足しています
 
   .card.shadow-sm
     .card-body
@@ -84,12 +88,14 @@
             %th 性能
             %th 必要な素材
             %th 必要な装備
+            %th 必要な信用ポイント
             %th
         %tbody
           - @equipment_masters.select(&:craftable?).each do |master|
             - stage = StageMaster.find_by(material_key: master.material_key)
             - owned_count = @material_quantities[master.material_key].to_i
             - has_required_equipment = @owned_equipments.any? { |e| e.equipment_key == master.required_equipment_key }
+            - has_enough_points = current_user.credit_point >= master.credit_point_cost
             %tr
               %td= master.slot == 'weapon' ? '武器' : '防具'
               %td= master.name
@@ -105,9 +111,14 @@
                 - else
                   %span.text-danger= "#{master.required_equipment.name}（未所持）"
               %td
+                - if has_enough_points
+                  = "#{number_with_delimiter(master.credit_point_cost)}pt"
+                - else
+                  %span.text-danger= "#{number_with_delimiter(master.credit_point_cost)}pt（不足）"
+              %td
                 = form_with url: craft_store_adventurer_adventurer_equipments_path(@adventurer), method: :post, local: true do |f|
                   = f.hidden_field :equipment_key, value: master.key
-                  - if owned_count >= master.material_count && has_required_equipment
+                  - if owned_count >= master.material_count && has_required_equipment && has_enough_points
                     = f.submit '作成する', class: 'btn btn-outline-primary btn-sm'
                   - else
-                    %button.btn.btn-outline-secondary.btn-sm{disabled: true} 素材不足
+                    %button.btn.btn-outline-secondary.btn-sm{disabled: true} 不足しています

@@ -9,6 +9,10 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 
 ユーザーは「冒険者」(`Adventurer`)を迎え、装備(`EquipmentMaster`)を購入・クラフトして装備させ、ステージ(`StageMaster`)に挑戦させる。成功すると報奨金(`User.balance`)と、ステージ固有の特別な素材(`MaterialInventory`)を入手できる。特別な素材を使うと、より強い装備をクラフトできる。
 
+装備の購入・クラフトには、`User.balance`・特別な素材に加えて**信用ポイント**(`User.credit_point`、
+`docs/store_economy_system.md`の銀行返済で貯まるポイントと同一)も消費する。必要ポイント数は
+装備の`power`値と同じ(`EquipmentMaster#credit_point_cost`)で、強い装備ほど多く必要になる。
+
 ## 経済フロー
 
 ```
@@ -18,6 +22,7 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 [装備購入] Store::AdventurerEquipmentsController#purchase → AdventurerEquipment.purchase!
   → EquipmentMaster(purchasable? = priceが設定されている)から選択
   → User.balance から price を deduct!
+  → User.credit_point から credit_point_cost(= power、強い装備ほど多く必要)を decrement!
   → AdventurerEquipment を1件create!(equipped: false)
 
 [装備する] Store::AdventurerEquipmentsController#equip → AdventurerEquipment#equip!
@@ -39,6 +44,7 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 
 [装備クラフト] Store::AdventurerEquipmentsController#craft → AdventurerEquipment.craft!
   → EquipmentMaster(craftable? = material_keyが設定されている)から選択
+  → User.credit_point から credit_point_cost(= power)を decrement!(購入と同じ仕組み)
   → MaterialInventory.consume!でmaterial_count分の特別な素材を消費
   → 加えて、下位装備(required_equipment_key)の所持個体を1つ検索し、無ければArgumentError。
     見つかった場合はdestroy!で消費する(武器は同属性の下位武器、防具には属性が無いため3種共通で鉄の鎧を要求)
