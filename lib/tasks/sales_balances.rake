@@ -2,9 +2,9 @@ namespace :sales_balances do
   desc <<~DESC.squish
     銀行返済が売上金(sales_balance)からのみ可能になる前の、既存SalesLogの蓄積を
     sales_balanceに反映する一回限りのバックフィル。各ユーザーのSalesLog.profit_amount
-    合計を、現在のbalanceを上限にクランプしてsales_balanceへ加算・balanceから減算する
-    (balanceが0未満にならないようにする)。sales_balanceが既に0でないユーザーは
-    二重実行防止のためスキップする。DRY_RUN=1で対象件数・内容のみ確認できる。
+    合計をsales_balanceに設定する(売上発生時にbalanceとsales_balanceを並行して
+    積む仕様と揃えるため、balanceは変更しない)。sales_balanceが既に0でない
+    ユーザーは二重実行防止のためスキップする。DRY_RUN=1で対象件数・内容のみ確認できる。
   DESC
   task backfill_from_sales_logs: :environment do
     dry_run = ActiveModel::Type::Boolean.new.cast(ENV['DRY_RUN'])
@@ -20,7 +20,6 @@ namespace :sales_balances do
     end
 
     updated = 0
-    skipped_already_migrated = 0
     skipped_zero_profit = 0
     User.where(id: profit_by_user.keys, sales_balance: 0).find_each do |user|
       profit_total = profit_by_user[user.id]
@@ -29,21 +28,14 @@ namespace :sales_balances do
         next
       end
 
-      amount = [profit_total, user.balance].min
-      note = amount < profit_total ? "(balance不足のため#{profit_total}円中#{amount}円のみ移行)" : ''
-      puts "  id=#{user.id} #{user.name}: balance #{user.balance} -> #{user.balance - amount}, " \
-           "sales_balance 0 -> #{amount} #{note}"
+      puts "  id=#{user.id} #{user.name}: sales_balance 0 -> #{profit_total}"
 
-      unless dry_run
-        user.update!(balance: user.balance - amount, sales_balance: amount)
-      end
+      user.update!(sales_balance: profit_total) unless dry_run
       updated += 1
     end
 
     already_migrated = profit_by_user.keys.size - updated - skipped_zero_profit
-    skipped_already_migrated = already_migrated if already_migrated.positive?
-
-    puts "既にsales_balanceが設定済みのためスキップ: #{skipped_already_migrated}件" if skipped_already_migrated.positive?
+    puts "既にsales_balanceが設定済みのためスキップ: #{already_migrated}件" if already_migrated.positive?
     puts "profit_amount合計が0以下のためスキップ: #{skipped_zero_profit}件" if skipped_zero_profit.positive?
     puts(dry_run ? "(DRY_RUN のため更新は行っていません。#{updated}件が移行対象です)" : "#{updated}件を移行しました。")
   end
