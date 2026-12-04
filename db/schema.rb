@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_04_154016) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_04_161924) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -76,16 +76,6 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_154016) do
     t.index ["recipe_id"], name: "index_baitos_on_recipe_id"
     t.index ["store_id", "recipe_id"], name: "index_baitos_on_store_id_and_recipe_id", unique: true
     t.index ["store_id"], name: "index_baitos_on_store_id"
-  end
-
-  create_table "batch_logs", force: :cascade do |t|
-    t.date "target_date", null: false
-    t.integer "hour", null: false
-    t.integer "purchased_count", default: 0, null: false
-    t.integer "total_amount", default: 0, null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["target_date", "hour"], name: "index_batch_logs_on_target_date_and_hour"
   end
 
   create_table "buisiness_times", force: :cascade do |t|
@@ -526,13 +516,6 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_154016) do
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["town_id"], name: "index_users_on_town_id"
-  end
-
-  create_table "vrs", force: :cascade do |t|
-    t.integer "user_id"
-    t.string "title"
-    t.datetime "created_at", precision: nil, null: false
-    t.datetime "updated_at", precision: nil, null: false
   end
 
   create_table "wholesale_item_requests", force: :cascade do |t|

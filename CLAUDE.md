@@ -46,7 +46,7 @@ bin/rails assets:precompile
 - **`UserTown`** — 多対多：ユーザーがタウンに参加するための中間テーブル
 - **`Store`** — タウン内の店舗（テーマカラー・カテゴリ）
 - **`Item`** / **`Stock`** — 店舗アイテムと在庫/価格
-- **`ManagedHtml`** / **`ImportHtml`** / **`VR`** — ユーザー作成のHTML/JS/CSSページとVRコンテナ
+- **`ManagedHtml`** / **`ImportHtml`** — ユーザー作成のHTML/JS/CSSページ
 - **`YamlToHtml`** — YAMLコンテンツをHTMLに変換
 - **`StockScreeningRun`** — 割安株スクリーニング結果(別リポジトリ`finance/stocks`の
   `find_undervalued_stocks.rb`が出力したJSONをアップロードして保存した履歴、詳細は

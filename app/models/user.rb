@@ -6,7 +6,6 @@ class User < ApplicationRecord
   
   # HTMLADMIN
   has_many :charactors
-  has_many :vrs
   has_many :tickets
   has_many :managed_htmls
 
