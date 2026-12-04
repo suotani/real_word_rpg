@@ -83,11 +83,13 @@
             %th 名前
             %th 性能
             %th 必要な素材
+            %th 必要な装備
             %th
         %tbody
           - @equipment_masters.select(&:craftable?).each do |master|
             - stage = StageMaster.find_by(material_key: master.material_key)
             - owned_count = @material_quantities[master.material_key].to_i
+            - has_required_equipment = @owned_equipments.any? { |e| e.equipment_key == master.required_equipment_key }
             %tr
               %td= master.slot == 'weapon' ? '武器' : '防具'
               %td= master.name
@@ -98,9 +100,14 @@
                   = "power #{master.power}"
               %td= "#{stage&.material_name || master.material_key} ×#{master.material_count}（所持: #{owned_count}）"
               %td
+                - if has_required_equipment
+                  = master.required_equipment.name
+                - else
+                  %span.text-danger= "#{master.required_equipment.name}（未所持）"
+              %td
                 = form_with url: craft_store_adventurer_adventurer_equipments_path(@adventurer), method: :post, local: true do |f|
                   = f.hidden_field :equipment_key, value: master.key
-                  - if owned_count >= master.material_count
+                  - if owned_count >= master.material_count && has_required_equipment
                     = f.submit '作成する', class: 'btn btn-outline-primary btn-sm'
                   - else
                     %button.btn.btn-outline-secondary.btn-sm{disabled: true} 素材不足

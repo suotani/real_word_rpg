@@ -45,17 +45,27 @@ RSpec.describe 'Adventurer Scenario', type: :system do
     expect(user.reload.balance).to eq(9_900) # 9,700 + 200
     expect(MaterialInventory.find_by(user:, material_key: 'deep_scale').quantity).to eq(2)
 
-    # 入手した素材でより強い装備をクラフト(鱗の鎧: deep_scale x5必要なので、もう3個追加しておく)
+    # 入手した素材でより強い装備をクラフト
+    # 深海の大槍(deep_spear)の素材: deep_scale x5(もう3個追加) + 下位装備として水流の剣(aqua_sword)が必要
     MaterialInventory.add!(user, 'deep_scale', 3)
     visit store_adventurer_adventurer_equipments_path(adventurer)
+    within find('.card-title', text: '購入できる装備', exact_text: true).ancestor('.card') do
+      within find('tr', text: '水流の剣') do
+        click_button '購入する'
+      end
+    end
+    expect(page).to have_content('購入しました')
+    expect(user.reload.balance).to eq(8_700) # 9,900 - 1,200(水流の剣)
+
     within find('.card-title', text: '特別な素材で作れる装備', exact_text: true).ancestor('.card') do
-      click_button '作成する', match: :first
+      click_button '作成する', match: :first # 深海の大槍(deep_scale x5 + 水流の剣)
     end
     expect(page).to have_content('作成しました')
     expect(MaterialInventory.find_by(user:, material_key: 'deep_scale').quantity).to eq(0)
 
     within find('.card-title', text: '所持している装備', exact_text: true).ancestor('.card') do
-      expect(page).to have_content('深海の大槍') # deep_scale x5で作れる武器(craftable一覧の先頭)
+      expect(page).to have_content('深海の大槍')
+      expect(page).not_to have_content('水流の剣') # 素材として消費され、所持装備から無くなっている
     end
   end
 end

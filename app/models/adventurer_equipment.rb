@@ -21,14 +21,23 @@ class AdventurerEquipment < ApplicationRecord
     end
   end
 
-  # クラフト(特別な素材=MaterialInventoryを消費する)
+  # クラフト(特別な素材=MaterialInventoryに加えて、下位装備(required_equipment_key)の所持個体を1つ消費する)
   def self.craft!(adventurer, equipment_key)
     master = EquipmentMaster.find_by_key(equipment_key)
     raise ArgumentError, '装備が見つかりません' unless master
     raise ArgumentError, 'この装備はクラフトできません' unless master.craftable?
 
+    required_material = nil
+    if master.required_equipment_key.present?
+      required_material = adventurer.adventurer_equipments.find_by(equipment_key: master.required_equipment_key)
+      unless required_material
+        raise ArgumentError, "素材として「#{master.required_equipment.name}」が必要です"
+      end
+    end
+
     ActiveRecord::Base.transaction do
       MaterialInventory.consume!(adventurer.user, master.material_key, master.material_count)
+      required_material&.destroy!
       adventurer.adventurer_equipments.create!(equipment_key: master.key, slot: master.slot)
     end
   end

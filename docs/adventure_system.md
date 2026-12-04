@@ -39,7 +39,9 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 
 [装備クラフト] Store::AdventurerEquipmentsController#craft → AdventurerEquipment.craft!
   → EquipmentMaster(craftable? = material_keyが設定されている)から選択
-  → MaterialInventory.consume!でmaterial_count分の素材を消費
+  → MaterialInventory.consume!でmaterial_count分の特別な素材を消費
+  → 加えて、下位装備(required_equipment_key)の所持個体を1つ検索し、無ければArgumentError。
+    見つかった場合はdestroy!で消費する(武器は同属性の下位武器、防具には属性が無いため3種共通で鉄の鎧を要求)
   → AdventurerEquipment を1件create!(購入と同様、equipped: false)
 ```
 
@@ -53,7 +55,8 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 
 `Category`・`CreditBenefit`と同じパターンで、コードに固定データを持つ。管理者が画面から追加することはできない(増やす場合はコード変更・デプロイが必要)。
 
-- `EquipmentMaster`(`app/models/equipment_master.rb`): 武器8種・防具7種。購入専用(`price`あり)とクラフト専用(`material_key`/`material_count`あり)が混在
+- `EquipmentMaster`(`app/models/equipment_master.rb`): 武器8種・防具7種。購入専用(`price`あり)とクラフト専用
+  (`material_key`/`material_count`に加えて`required_equipment_key`=下位装備の消費も必要)が混在
 - `StageMaster`(`app/models/stage_master.rb`): 3ステージ(浅瀬の洞窟・乾いた荒野・雷鳴の山)。難易度・弱点/耐性属性・報酬レンジ・ドロップ素材を持つ
 
 ## データモデル(DBテーブル)
