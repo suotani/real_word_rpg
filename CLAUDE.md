@@ -89,7 +89,7 @@ GMOコインAPIで実際の口座に発注する機能なので、他のゲー�
 
 ### 冒険者システム
 
-`Adventurer` / `AdventurerEquipment` / `MaterialInventory` / `AdventureLog` /
+`Adventurer`(1ユーザー1人まで) / `AdventurerEquipment` / `MaterialInventory` /
 `EquipmentMaster`・`StageMaster`(ActiveHash)/ `AdventureChallengeService`(詳細は
 `docs/adventure_system.md`)。データモデルはCharactorやTown/Storeとは独立したミニゲームで、
 `User.balance`・`User.credit_point`(銀行返済で貯まる信用ポイント)を共有するが、
@@ -97,4 +97,5 @@ GMOコインAPIで実際の口座に発注する機能なので、他のゲー�
 (店舗経営シミュレーションのサイドバーからアクセス)。冒険者に装備を購入・クラフトさせて
 ステージに挑戦し、成功すると報奨金と特別な素材(ステージ固有)を得る。素材を使うとより強い
 装備をクラフトできる。装備の購入・クラフトにはbalance・素材に加えてcredit_pointも消費する
-(必要量はpower×20)。
+(必要量はpower×20)。挑戦履歴は永続化せず、`Adventurer`の`last_challenge_date`/
+`challenges_today`カウンタのみで1日3回の上限を管理する。

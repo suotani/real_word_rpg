@@ -1,6 +1,14 @@
 class Store::AdventurersController < Store::ApplicationController
+  before_action :redirect_if_adventurer_exists, only: [:new, :create]
+
+  # 1ユーザー1冒険者までなので、既にいればその冒険者へ、いなければ作成画面へ振り分ける
   def index
-    @adventurers = current_user.adventurers
+    adventurer = current_user.adventurers.first
+    if adventurer
+      redirect_to store_adventurer_path(adventurer)
+    else
+      redirect_to new_store_adventurer_path
+    end
   end
 
   def new
@@ -20,11 +28,15 @@ class Store::AdventurersController < Store::ApplicationController
   def show
     @adventurer = current_user.adventurers.find(params[:id])
     @stages = StageMaster.all
-    @recent_logs = @adventurer.adventure_logs.order(created_at: :desc).limit(10)
     @materials = current_user.material_inventories.where('quantity > 0')
   end
 
   private
+
+  def redirect_if_adventurer_exists
+    adventurer = current_user.adventurers.first
+    redirect_to store_adventurer_path(adventurer), notice: 'すでに冒険者がいます' if adventurer
+  end
 
   def adventurer_params
     params.require(:adventurer).permit(:name)

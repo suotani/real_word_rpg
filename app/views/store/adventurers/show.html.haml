@@ -35,7 +35,7 @@
           - stage = StageMaster.find_by(material_key: m.material_key)
           %span.badge.bg-info.text-dark.me-2.mb-1= "#{stage&.material_name || m.material_key} ×#{m.quantity}"
 
-  .card.shadow-sm.mb-4
+  .card.shadow-sm
     .card-body
       .d-flex.justify-content-between.align-items-center.mb-3
         %h5.card-title.mb-0 ステージ
@@ -54,30 +54,3 @@
               = f.submit '挑戦する', class: 'btn btn-danger btn-sm'
           - else
             %button.btn.btn-outline-secondary.btn-sm{disabled: true} 本日は挑戦できません
-
-  .card.shadow-sm
-    .card-body
-      %h5.card-title 最近の冒険ログ
-      - if @recent_logs.empty?
-        %p.text-muted.mb-0 まだ挑戦していません。
-      - else
-        %table.table.table-sm.mb-0
-          %thead
-            %tr
-              %th 日時
-              %th ステージ
-              %th 結果
-              %th 報酬
-          %tbody
-            - @recent_logs.each do |log|
-              %tr
-                %td= log.created_at.strftime('%Y-%m-%d %H:%M')
-                %td= log.stage&.name || log.stage_key
-                %td
-                  - if log.success
-                    %span.text-success 成功
-                  - else
-                    %span.text-danger 失敗
-                %td
-                  - if log.success
-                    = "#{number_with_delimiter(log.reward_money)}円 + #{log.stage&.material_name}×#{log.material_count}"

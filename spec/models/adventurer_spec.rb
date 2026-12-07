@@ -49,30 +49,46 @@ RSpec.describe Adventurer do
     end
   end
 
-  describe '#challenges_remaining_today' do
+  describe '#record_challenge! / #challenges_remaining_today' do
     it '本日の挑戦が0件なら上限(3)がそのまま残る' do
       expect(adventurer.challenges_remaining_today).to eq(3)
     end
 
-    it '本日の挑戦回数の分だけ減る(成否は問わない)' do
-      create(:adventure_log, adventurer:, success: true)
-      create(:adventure_log, adventurer:, success: false)
+    it '挑戦するたびに1ずつ減る' do
+      adventurer.record_challenge!
+      adventurer.record_challenge!
       expect(adventurer.challenges_remaining_today).to eq(1)
     end
 
-    it '上限に達すると0になり、それ以上減らない' do
-      create_list(:adventure_log, 4, adventurer:)
+    it '上限に達すると0になる' do
+      3.times { adventurer.record_challenge! }
       expect(adventurer.challenges_remaining_today).to eq(0)
     end
 
-    it '別の日の挑戦はカウントされない' do
-      create(:adventure_log, adventurer:, created_at: 1.day.ago)
+    it '前日の記録は本日にはカウントされない' do
+      adventurer.update!(last_challenge_date: 1.day.ago.to_date, challenges_today: 3)
       expect(adventurer.challenges_remaining_today).to eq(3)
     end
 
+    it '日付が変わった後に記録すると1にリセットされる' do
+      adventurer.update!(last_challenge_date: 1.day.ago.to_date, challenges_today: 3)
+      adventurer.record_challenge!
+      expect(adventurer.challenges_today).to eq(1)
+      expect(adventurer.last_challenge_date).to eq(Date.current)
+    end
+
     it '別の冒険者の挑戦はカウントされない' do
-      create(:adventure_log, adventurer: create(:adventurer))
+      other = create(:adventurer)
+      other.record_challenge!
       expect(adventurer.challenges_remaining_today).to eq(3)
+    end
+  end
+
+  describe 'バリデーション' do
+    it '同じユーザーが2人目の冒険者を作ろうとするとエラーになる' do
+      second = build(:adventurer, user: adventurer.user)
+      expect(second).not_to be_valid
+      expect(second.errors[:user_id]).to be_present
     end
   end
 end

@@ -20,7 +20,8 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 
 ```
 [冒険者を迎える] Store::AdventurersController#create
-  → Adventurer を1件作成(他ユーザーのstore経済・Charactorとは無関係)
+  → Adventurer を1件作成(他ユーザーのstore経済・Charactorとは無関係)。1ユーザー1人まで
+    (user_idに一意制約。既にいる場合はnew/create/indexいずれも既存の冒険者にリダイレクトする)
 
 [装備購入] Store::AdventurerEquipmentsController#purchase → AdventurerEquipment.purchase!
   → EquipmentMaster(purchasable? = priceが設定されている)から選択
@@ -34,8 +35,8 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 
 [ステージ挑戦] Store::StageChallengesController#create → AdventureChallengeService
   → 1冒険者につき1日(Date.current)に挑戦できる回数は合計3回まで(Adventurer::MAX_CHALLENGES_PER_DAY)。
-    どのステージに挑戦しても、成否に関わらずAdventureLogの件数としてカウントする。
-    上限に達している場合はArgumentErrorになり、新たなログは作られない
+    どのステージに挑戦しても、成否に関わらずAdventurer#challenges_today(当日分のカウンタ)としてカウントする。
+    上限に達している場合はArgumentErrorになり、カウンタも増えない
   → 即時判定(セーブ/ロード式)。Adventurer#total_powerとStageMaster#difficultyから成功率を算出し、
     その場でランダムに成功/失敗を決める
   → 成功率 = clamp(50% + (総戦闘力 - 難易度) × 5%, 5%, 95%)
@@ -43,7 +44,8 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
   → 成功時のみ: reward_money_min〜maxのランダム額をUser.balanceに加算、
     ステージ固有のmaterial_keyをmaterial_count_min〜max個MaterialInventoryに加算
   → 失敗時: 何も得られない(装備ロスト等のペナルティなし)
-  → 結果はAdventureLogに1件記録(成否に関わらず)
+  → 挑戦ログは永続化しない。結果はAdventureChallengeService::Result(stage, success, reward_money,
+    material_name, material_count)としてコントローラーに返るのみで、履歴として画面に表示する機能はない
 
 [装備クラフト] Store::AdventurerEquipmentsController#craft → AdventurerEquipment.craft!
   → EquipmentMaster(craftable? = material_keyが設定されている)から選択
@@ -73,15 +75,20 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 ### Adventurer（冒険者）
 
 ```
-user_id  integer  - 所有者
-name     string   - 冒険者の名前
+user_id             integer  - 所有者(一意制約あり、1ユーザー1人まで)
+name                string   - 冒険者の名前
+last_challenge_date date     optional  - 最後に挑戦した日付
+challenges_today     integer  default: 0  - last_challenge_date当日分の挑戦回数
 ```
 
-- `has_many :adventurer_equipments` / `has_many :adventure_logs`
+- `has_many :adventurer_equipments`
+- `validates :user_id, uniqueness: true`
 - `#equipped(slot)` — 指定slotで現在equipped: trueの装備を返す
 - `#total_power(stage)` — 指定ステージに対する総戦闘力(属性相性込み)を返す
 - `MAX_CHALLENGES_PER_DAY = 3` — 1日に挑戦できる回数の上限(どのステージでも合計)
 - `#challenges_today_count` / `#challenges_remaining_today` — 本日の挑戦回数・残り回数
+  (`last_challenge_date`が今日でなければ0扱い。挑戦履歴テーブルは持たず、この2カラムだけで管理する)
+- `#record_challenge!` — 挑戦1回分を記録する(日付が変わっていれば`challenges_today`を1にリセット)
 
 ### AdventurerEquipment（所持装備の個体）
 
@@ -106,17 +113,6 @@ quantity      integer  default: 0
 
 - `[user_id, material_key]` に一意制約あり
 - `.add!(user, material_key, count)` / `.consume!(user, material_key, count)`（不足時はArgumentError）
-
-### AdventureLog（ステージ挑戦の記録）
-
-```
-adventurer_id  integer
-stage_key      string   - StageMaster#keyに対応
-success        boolean
-reward_money   integer  default: 0
-material_key   string   optional  - 成功時のみ
-material_count integer  optional  - 成功時のみ
-```
 
 ## ルーティング
 
