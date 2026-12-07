@@ -46,6 +46,20 @@ class FxTradeLog < ApplicationRecord
     diff * entry.size
   end
 
+  # ブローカー側に、このアプリの想定(当日のopen_entry)と矛盾する建玉が見つかった時、
+  # side・sizeが一致し、まだcloseイベントが記録されていない直近のentryを探す
+  # (「どの戦略のいつのエントリーが決済されずに残っているか」を人間が確認できるようにする
+  # ための診断用。例: 週末を挟んでタイムアウト決済が失敗し続け、ブローカー側に建玉が
+  # 残ったまま新しい日付のエントリーが次々に失敗する、という事故の原因特定に使う)。
+  # exclude_id: 呼び出し元がこの判定の直前に二重発注防止用の予約行(claim)を作っている場合、
+  # その行自体(まだcloseされていないのは当然)を誤って「決済漏れ」と検出しないよう除外する
+  def self.find_orphaned_entry(side:, size:, exclude_id: nil)
+    scope = where(event: 'entry', side:, size:)
+    scope = scope.where.not(id: exclude_id) if exclude_id
+    scope.order(trade_date: :desc, created_at: :desc)
+         .find { |e| !exists?(trade_date: e.trade_date, strategy: e.strategy, event: 'close') }
+  end
+
   def event_label
     EVENT_LABELS.fetch(event, event)
   end

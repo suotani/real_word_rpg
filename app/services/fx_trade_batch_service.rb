@@ -114,8 +114,12 @@ class FxTradeBatchService
 
     price = loss_gain = nil
     begin
-      position, = GmoCoinApi.get_position
-      raise "no open position at broker to close (expected #{strategy::ENTRY_SIDE})" unless position
+      side, = GmoCoinApi.get_position
+      unless side
+        raise "no open position at broker to close (expected #{strategy::ENTRY_SIDE}, " \
+              "ローカル台帳のentry: #{entry.trade_date} #{entry.strategy} price=#{entry.price} " \
+              "size=#{entry.size} created_at=#{entry.created_at})"
+      end
 
       close_side = opposite_side(strategy::ENTRY_SIDE)
       order = send_order(close_side, setting.size)
@@ -187,8 +191,8 @@ class FxTradeBatchService
     return { skipped: true, reason: 'already_entered' } unless claim
 
     begin
-      position, = GmoCoinApi.get_position
-      raise "unexpected open position already at broker: #{position.inspect}" if position
+      side, size, loss_gain = GmoCoinApi.get_position
+      raise unexpected_position_message(side, size, loss_gain, exclude_id: claim.id) if side
 
       order = send_order(strategy::ENTRY_SIDE, setting.size)
       price = order['price']&.to_f || price
@@ -198,6 +202,23 @@ class FxTradeBatchService
       raise
     end
     { entered: true, price: }
+  end
+
+  # ブローカーに想定外の建玉があった時、単に「エラーだった」で終わらせず、ローカル台帳
+  # (FxTradeLog)の中から対応していそうな決済漏れのエントリーを探して合わせて報告する。
+  # これにより次回以降のバッチ実行でも同じ情報の無いエラーが繰り返されるのではなく、
+  # 「いつ・どの戦略のエントリーが残っているか」が記録(note列)を見るだけで分かる。
+  def unexpected_position_message(side, size, loss_gain, exclude_id: nil)
+    orphan = FxTradeLog.find_orphaned_entry(side:, size:, exclude_id:)
+    detail = if orphan
+               "ローカル台帳との対応: #{orphan.trade_date}の#{orphan.strategy}のエントリー " \
+               "(price=#{orphan.price}, created_at=#{orphan.created_at})が決済されずに残っている" \
+               '可能性があります(closeイベント未記録)。GMOで建玉を確認し、必要なら手動決済してください。'
+             else
+               'ローカル台帳に対応するエントリー記録が見つかりません' \
+               '(手動発注・アプリ外からの操作等の可能性があります)。GMOで建玉を確認してください。'
+             end
+    "ブローカーに想定外の建玉があります side=#{side} size=#{size} 評価損益=#{loss_gain}円。#{detail}"
   end
 
   def ensure_entry_price(entry)
