@@ -4,21 +4,6 @@
     %p ようこそ、#{@user.name}さん！
 
   .services-grid
-    / 経験値アプリカード
-    .service-card
-      .card-icon ⚔️
-      .card-content
-        %h3 経験値アプリ
-        %p キャラクターの成長を記録し、経験値を管理します
-        .card-features
-          %span.feature-tag キャラクター管理
-          %span.feature-tag 経験値記録
-          %span.feature-tag 成長分析
-      = link_to charactors_path, class: "card-link" do
-        .card-action
-          %span アプリを開く
-          %span.arrow →
-
     / HTML管理カード
     .service-card
       .card-icon 📝

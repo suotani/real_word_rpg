@@ -18,7 +18,7 @@
 
     - current_town = current_user.town
     - if current_town
-      .mt-3.text-white
+      .sidebar-section-title.mt-3.pt-3.text-white
         公共施設
       - wholesale_cat = StoreCategory.find_by(name: '卸市場')
       - market = (wholesale_cat && current_town.stores.find_by(store_category: wholesale_cat, name: '中央卸売市場')) || Store.central_wholesale_market
@@ -43,7 +43,7 @@
     - else
       .mt-3.text-white.small.opacity-75 町未選択
 
-    .mt-3.text-white
+    .sidebar-section-title.mt-3.pt-3.text-white
       各種カテゴリー
     = link_to store_store_categories_path, class: 'link-no-underline sidebar-menu mt-2' do
       .d-flex.align-items-center.text-white
@@ -61,7 +61,7 @@
         .ms-2
           販売時間帯
 
-    .mt-3.text-white
+    .sidebar-section-title.mt-3.pt-3.text-white
       その他
     = link_to store_adventurers_path, class: 'link-no-underline sidebar-menu mt-2' do
       .d-flex.align-items-center.text-white
@@ -80,7 +80,7 @@
           遊び方
 
     - if current_user.admin?
-      .mt-3.text-white
+      .sidebar-section-title.mt-3.pt-3.text-white
         管理者メニュー
       = link_to store_virtual_customer_batch_path, class: 'link-no-underline sidebar-menu mt-2' do
         .d-flex.align-items-center.text-white
@@ -129,4 +129,7 @@
   }
   .font-0_65rem {
     font-size: 0.65rem;
+  }
+  .sidebar-section-title {
+    border-top: 1px solid rgba(255, 255, 255, 0.35);
   }
