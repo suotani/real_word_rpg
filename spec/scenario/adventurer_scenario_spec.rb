@@ -21,14 +21,14 @@ RSpec.describe 'Adventurer Scenario', type: :system do
 
     # 武器・防具を購入
     visit store_adventurer_adventurer_equipments_path(adventurer)
-    within find('.card-title', text: '購入できる装備', exact_text: true).ancestor('.card') do
+    within find('.card-title', text: '購入できる武器', exact_text: true).ancestor('.card') do
       click_button '購入する', match: :first # 木の剣(300円)
     end
     expect(page).to have_content('購入しました')
     expect(user.reload.balance).to eq(9_700)
 
     # 購入した装備を装備する
-    within find('.card-title', text: '所持している装備', exact_text: true).ancestor('.card') do
+    within find('.card-title', text: '所持している武器', exact_text: true).ancestor('.card') do
       click_button '装備する'
     end
     expect(page).to have_content('を装備しました')
@@ -59,7 +59,7 @@ RSpec.describe 'Adventurer Scenario', type: :system do
     # 牙砕きの大槍(deep_spear)の素材: deep_scale x5(もう3個追加) + 下位装備として牙裂きの剣(aqua_sword)が必要
     MaterialInventory.add!(user, 'deep_scale', 3)
     visit store_adventurer_adventurer_equipments_path(adventurer)
-    within find('.card-title', text: '購入できる装備', exact_text: true).ancestor('.card') do
+    within find('.card-title', text: '購入できる武器', exact_text: true).ancestor('.card') do
       within find('tr', text: '牙裂きの剣') do
         click_button '購入する'
       end
@@ -67,13 +67,13 @@ RSpec.describe 'Adventurer Scenario', type: :system do
     expect(page).to have_content('購入しました')
     expect(user.reload.balance).to eq(8_700) # 9,900 - 1,200(牙裂きの剣)
 
-    within find('.card-title', text: '特別な素材で作れる装備', exact_text: true).ancestor('.card') do
+    within find('.card-title', text: '特別な素材で作れる武器', exact_text: true).ancestor('.card') do
       click_button '作成する', match: :first # 牙砕きの大槍(deep_scale x5 + 牙裂きの剣)
     end
     expect(page).to have_content('作成しました')
     expect(MaterialInventory.find_by(user:, material_key: 'deep_scale').quantity).to eq(0)
 
-    within find('.card-title', text: '所持している装備', exact_text: true).ancestor('.card') do
+    within find('.card-title', text: '所持している武器', exact_text: true).ancestor('.card') do
       expect(page).to have_content('牙砕きの大槍')
       expect(page).not_to have_content('牙裂きの剣') # 素材として消費され、所持装備から無くなっている
     end
