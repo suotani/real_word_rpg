@@ -99,7 +99,8 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 
 - `EquipmentMaster`(`app/models/equipment_master.rb`): 武器11種・防具10種。購入専用(`price`あり、
   tier1)とクラフト専用(`material_key`/`material_count`に加えて`required_equipment_key`=下位装備の
-  消費も必要、tier2・tier3)が混在
+  消費も必要、tier2・tier3)が混在。`tier`(1〜3)は`purchasable?`/`required_equipment_key`の有無から
+  機械的に導出もできるが、画面にそのまま出す表記として各レコードに持たせている(`#tier_label`)
 - `StageMaster`(`app/models/stage_master.rb`): 6ステージ(phase1: 浅瀬の洞窟・乾いた荒野・雷鳴の山、
   phase2: 深緑の密林・棘の遺跡・廃棄工場跡)。phase・難易度・弱点/耐性属性・報酬レンジ・ドロップ素材を持つ
 

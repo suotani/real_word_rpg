@@ -36,10 +36,10 @@
           - armor = @adventurer.equipped('armor')
           %p.mb-0
             %span.badge.bg-secondary.me-1 武器
-            = weapon ? "#{weapon.master.name}(#{EquipmentMaster::ELEMENTS[weapon.master.element]}/#{weapon.master.power})" : '未装備'
+            = weapon ? "#{weapon.master.name}(#{weapon.master.tier_label}/#{EquipmentMaster::ELEMENTS[weapon.master.element]}/#{weapon.master.power})" : '未装備'
           %p.mb-0
             %span.badge.bg-secondary.me-1 防具
-            = armor ? "#{armor.master.name}(#{armor.master.power})" : '未装備'
+            = armor ? "#{armor.master.name}(#{armor.master.tier_label}/#{armor.master.power})" : '未装備'
 
   .card.shadow-sm.mb-4
     .card-body

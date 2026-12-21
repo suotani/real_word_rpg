@@ -23,6 +23,7 @@
           %thead
             %tr
               %th スロット
+              %th ティア
               %th 名前
               %th 性能
               %th 装備
@@ -31,6 +32,8 @@
               - master = owned.master
               %tr
                 %td= master.slot == 'weapon' ? '武器' : '防具'
+                %td
+                  %span.badge.bg-secondary= master.tier_label
                 %td= master.name
                 %td
                   - if master.slot == 'weapon'
@@ -51,6 +54,7 @@
         %thead
           %tr
             %th スロット
+            %th ティア
             %th 名前
             %th 性能
             %th 価格
@@ -61,6 +65,8 @@
             - affordable = current_user.balance >= master.price && current_user.credit_point >= master.credit_point_cost
             %tr
               %td= master.slot == 'weapon' ? '武器' : '防具'
+              %td
+                %span.badge.bg-secondary= master.tier_label
               %td= master.name
               %td
                 - if master.slot == 'weapon'
@@ -84,6 +90,7 @@
         %thead
           %tr
             %th スロット
+            %th ティア
             %th 名前
             %th 性能
             %th 必要な素材
@@ -98,6 +105,8 @@
             - has_enough_points = current_user.credit_point >= master.credit_point_cost
             %tr
               %td= master.slot == 'weapon' ? '武器' : '防具'
+              %td
+                %span.badge.bg-secondary= master.tier_label
               %td= master.name
               %td
                 - if master.slot == 'weapon'
