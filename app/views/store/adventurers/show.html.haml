@@ -68,25 +68,28 @@
         %span.badge{class: remaining > 0 ? 'bg-secondary' : 'bg-danger'}= "本日の残り挑戦回数: #{remaining}/#{Adventurer::MAX_CHALLENGES_PER_DAY}"
       - @stages_by_phase.each do |phase, stages|
         - unlocked = @adventurer.phase_unlocked?(phase)
-        .mt-3.mb-2
+        .mt-4.mb-2
           %h6.mb-0
             = "フェーズ#{phase}"
             - unless unlocked
               %span.text-muted.small.ms-2 🔒 前のフェーズを全てクリアすると解禁されます
-        - stages.each do |stage|
-          .d-flex.justify-content-between.align-items-center.border-bottom.py-2{class: unlocked ? '' : 'opacity-50'}
-            %div
-              %strong= stage.name
-              %span.text-muted.small.ms-2= "難易度#{stage.difficulty} / 弱点:#{EquipmentMaster::ELEMENTS[stage.weak_element]} 耐性:#{EquipmentMaster::ELEMENTS[stage.resist_element]}"
-              %br
-              %span.text-muted.small= "報酬: #{stage.reward_money_min}〜#{stage.reward_money_max}円 + #{stage.material_name}"
-            - if !unlocked
-              %button.btn.btn-outline-secondary.btn-sm{disabled: true} 未解禁
-            - elsif pending
-              %button.btn.btn-outline-secondary.btn-sm{disabled: true} 探索中
-            - elsif remaining > 0
-              = form_with url: store_adventurer_stage_challenges_path(@adventurer), method: :post, local: true do |f|
-                = f.hidden_field :stage_key, value: stage.key
-                = f.submit '挑戦する', class: 'btn btn-danger btn-sm'
-            - else
-              %button.btn.btn-outline-secondary.btn-sm{disabled: true} 本日は挑戦できません
+        .row.g-3
+          - stages.each do |stage|
+            .col-md-4
+              .card.h-100{class: unlocked ? '' : 'opacity-50'}
+                .card-body.d-flex.flex-column
+                  %h6.card-title.mb-2= stage.name
+                  .text-muted.small.mb-1= "難易度#{stage.difficulty}"
+                  .text-muted.small.mb-1= "弱点:#{EquipmentMaster::ELEMENTS[stage.weak_element]} / 耐性:#{EquipmentMaster::ELEMENTS[stage.resist_element]}"
+                  .text-muted.small.mb-3= "報酬: #{stage.reward_money_min}〜#{stage.reward_money_max}円 + #{stage.material_name}"
+                  .mt-auto
+                    - if !unlocked
+                      %button.btn.btn-outline-secondary.btn-sm.w-100{disabled: true} 未解禁
+                    - elsif pending
+                      %button.btn.btn-outline-secondary.btn-sm.w-100{disabled: true} 探索中
+                    - elsif remaining > 0
+                      = form_with url: store_adventurer_stage_challenges_path(@adventurer), method: :post, local: true do |f|
+                        = f.hidden_field :stage_key, value: stage.key
+                        = f.submit '挑戦する', class: 'btn btn-danger btn-sm w-100'
+                    - else
+                      %button.btn.btn-outline-secondary.btn-sm.w-100{disabled: true} 本日は挑戦できません
