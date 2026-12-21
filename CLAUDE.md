@@ -90,7 +90,8 @@ GMOコインAPIで実際の口座に発注する機能なので、他のゲー�
 ### 冒険者システム
 
 `Adventurer`(1ユーザー1人まで) / `AdventurerEquipment` / `MaterialInventory` /
-`AdventurerStageClear` / `AdventurerExpedition` / `EquipmentMaster`・`StageMaster`(ActiveHash)/
+`AdventurerStageClear` / `AdventurerExpedition` / `EquipmentMaster`(DBテーブル、
+`/admin/resources/equipment_master`の汎用CRUDでデプロイ無しに追加可能)・`StageMaster`(ActiveHash)/
 `AdventureChallengeService`(詳細は`docs/adventure_system.md`)。データモデルはCharactorや
 Town/Storeとは独立したミニゲームで、`User.balance`・`User.credit_point`(銀行返済で貯まる
 信用ポイント)を共有するが、コントローラー・ビューは`store/`名前空間の中に置かれている

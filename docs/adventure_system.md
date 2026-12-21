@@ -93,14 +93,42 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 - 画面(`store/adventurers/show`)はフェーズごとにステージをグルーピング表示し、未解禁フェーズは
   🔒表示・挑戦ボタン無効化にする
 
-## マスタデータ(ActiveHash、DBテーブルなし)
+## マスタデータ
 
-`Category`・`CreditBenefit`と同じパターンで、コードに固定データを持つ。管理者が画面から追加することはできない(増やす場合はコード変更・デプロイが必要)。
+### EquipmentMaster(DBテーブル管理)
 
-- `EquipmentMaster`(`app/models/equipment_master.rb`): 武器11種・防具10種。購入専用(`price`あり、
-  tier1)とクラフト専用(`material_key`/`material_count`に加えて`required_equipment_key`=下位装備の
-  消費も必要、tier2・tier3)が混在。`tier`(1〜3)は`purchasable?`/`required_equipment_key`の有無から
-  機械的に導出もできるが、画面にそのまま出す表記として各レコードに持たせている(`#tier_label`)
+武器11種・防具10種。購入専用(`price`あり、tier1)とクラフト専用(`material_key`/`material_count`に
+加えて`required_equipment_key`=下位装備の消費も必要、tier2・tier3)が混在。`tier`(1〜3)は
+`purchasable?`/`required_equipment_key`の有無から機械的に導出もできるが、画面にそのまま出す表記として
+各レコードに持たせている(`#tier_label`)。
+
+もともとActiveHash(コード固定、デプロイ無しに追加できない)だったが、装備の追加頻度が増えたため
+DBテーブルに移行した。**`/admin/resources/equipment_master`(既存の汎用CRUD、`EmployeeType`と同じ
+仕組み)から、既存の`shape`/`element`の組み合わせで新しい装備をデプロイ無しに追加できる。**
+新しい`shape`(ドット絵の形)自体を増やすにはコード変更・デプロイが必要(後述)。
+
+```
+key                     string   - 外部参照用の一意キー(AdventurerEquipment#equipment_key等が参照)
+name                    string
+slot                    string   - 'weapon' / 'armor'
+element                 string   default: 'none'  - 'plant'/'meat'/'electronic'/'none'
+shape                   string   - PIXEL_ART_SHAPESのキー(後述)
+tier                    integer  - 1〜3
+power                   integer
+price                   integer  optional  - 購入可能な装備のみ
+material_key            string   optional  - クラフト専用装備のみ
+material_count          integer  optional  - クラフト専用装備のみ
+required_equipment_key  string   optional  - クラフトで消費する下位装備のkey
+```
+
+- `key`に一意制約。`slot`/`element`/`shape`/`tier`はバリデーションで既知の値のみ許可
+  (管理画面のただのテキスト入力でも誤入力に気付けるようにするため)
+- `material_key`/`material_count`はどちらも指定するかどちらも空にする必要がある(`validate`)
+- `required_equipment_key`を指定する場合、同じテーブル内に該当する`key`が実在する必要がある(`validate`)
+- `.seed_defaults!` — `SEED_DATA`(コード上の初期データ、21件)を`key`基準でupsertする。
+  `rake equipment_masters:seed`から呼ばれる他、テストスイート起動時にも
+  (`EquipmentMaster.count.zero?`なら)呼ばれる(`spec/rails_helper.rb`)。多くのspecが
+  `wooden_sword`等の固定キーを前提に書かれているため
 
 ### 見た目(ドット絵)
 
@@ -119,8 +147,13 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 - 表示側は`app/views/store/adventurer_equipments/_sprite.html.haml`(共通パーツ)と
   `app/assets/stylesheets/adventurer_equipment_sprite.css`(`.equipment-sprite`等のスタイル)で完結する。
   データ量は装備1つあたり数百バイト〜3KB程度(塗りピクセル数に比例)で、画像アセット管理は不要
-- `StageMaster`(`app/models/stage_master.rb`): 6ステージ(phase1: 浅瀬の洞窟・乾いた荒野・雷鳴の山、
-  phase2: 深緑の密林・棘の遺跡・廃棄工場跡)。phase・難易度・弱点/耐性属性・報酬レンジ・ドロップ素材を持つ
+
+### StageMaster(ActiveHash、DBテーブルなし)
+
+`Category`・`CreditBenefit`と同じパターンで、コードに固定データを持つ(`app/models/stage_master.rb`)。
+6ステージ(phase1: 浅瀬の洞窟・乾いた荒野・雷鳴の山、phase2: 深緑の密林・棘の遺跡・廃棄工場跡)。
+phase・難易度・弱点/耐性属性・報酬レンジ・ドロップ素材を持つ。EquipmentMasterとは異なり、現時点では
+テーブル管理への移行は行っていない(ステージ追加の頻度がEquipmentMasterほど高くないため)。
 
 ## データモデル(DBテーブル)
 
@@ -230,6 +263,6 @@ end
 - 冒険者自身のレベリング(現状は装備の強さのみが戦闘力を決める)
 - フェーズ3以降の追加(現状はphase1・phase2のみ)
 - 装備破損・冒険者の負傷などの失敗ペナルティ
-- ステージ・装備マスタのDB管理化(現在はActiveHashでコード固定)
+- ステージマスタのDB管理化(現在はActiveHashでコード固定。装備マスタは移行済み)
 - ターン制など、挑戦そのものにプレイヤーの選択を挟む仕組み(現状は「10分待つ」という時間的な
   間はあるが、挑戦内容自体は即時のクリック一つで決まる)

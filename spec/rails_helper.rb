@@ -96,6 +96,14 @@ RSpec.configure do |config|
     ActionMailer::Base.deliveries.clear
   end
 
+  # EquipmentMasterは実DBテーブル管理(/admin/resources/EquipmentMasterの汎用CRUDで
+  # デプロイ無しに追加できるようにするため)。多くのspecがwooden_sword等の固定キーを前提に
+  # 書かれているため、システムテストのDatabaseCleaner(:deletion、全テーブル削除)で消えても
+  # 次のexampleの前に安価に(空の場合のみ)再投入する
+  config.before do
+    EquipmentMaster.seed_defaults! if EquipmentMaster.count.zero?
+  end
+
   config.after do
     # for sidekiq
     # Sidekiq::Worker.clear_all

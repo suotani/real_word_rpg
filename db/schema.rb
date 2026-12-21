@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_21_150007) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_21_234730) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -147,6 +147,23 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_150007) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_employee_types_on_name", unique: true
+  end
+
+  create_table "equipment_masters", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "name", null: false
+    t.string "slot", null: false
+    t.string "element", default: "none", null: false
+    t.string "shape", null: false
+    t.integer "tier", null: false
+    t.integer "power", null: false
+    t.integer "price"
+    t.string "material_key"
+    t.integer "material_count"
+    t.string "required_equipment_key"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_equipment_masters_on_key", unique: true
   end
 
   create_table "experiences", force: :cascade do |t|
