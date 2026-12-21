@@ -3,6 +3,8 @@
 class Adventurer < ApplicationRecord
   belongs_to :user
   has_many :adventurer_equipments, dependent: :destroy
+  has_many :adventurer_stage_clears, dependent: :destroy
+  has_many :adventurer_expeditions, dependent: :destroy
 
   validates :name, presence: true
   validates :user_id, uniqueness: true
@@ -31,6 +33,27 @@ class Adventurer < ApplicationRecord
     else
       update!(last_challenge_date: Date.current, challenges_today: 1)
     end
+  end
+
+  # フェーズ1は常に解禁。フェーズN(N>=2)は、フェーズN-1の全ステージをクリア済みの場合のみ解禁
+  def phase_unlocked?(phase)
+    return true if phase <= 1
+
+    required_stage_keys = StageMaster.where(phase: phase - 1).map(&:key)
+    return true if required_stage_keys.empty?
+
+    cleared_stage_keys = adventurer_stage_clears.where(stage_key: required_stage_keys).pluck(:stage_key)
+    (required_stage_keys - cleared_stage_keys).empty?
+  end
+
+  # 直近の探索(AdventurerExpedition)。結果がまだ明らかになっていない(pending?)間は
+  # 新たな探索に出せない(#expedition_pending?)
+  def current_expedition
+    adventurer_expeditions.order(dispatched_at: :desc).first
+  end
+
+  def expedition_pending?
+    current_expedition&.pending? || false
   end
 
   # 装備中の武器・防具のpowerを、武器はステージの属性相性(弱点1.5倍/耐性0.5倍)を掛けた上で合計する

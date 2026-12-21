@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_07_060613) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_21_150007) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -41,6 +41,29 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_07_060613) do
     t.datetime "updated_at", null: false
     t.index ["adventurer_id", "slot"], name: "idx_adventurer_equipments_one_equipped_per_slot", unique: true, where: "equipped = true"
     t.index ["adventurer_id"], name: "index_adventurer_equipments_on_adventurer_id"
+  end
+
+  create_table "adventurer_expeditions", force: :cascade do |t|
+    t.integer "adventurer_id", null: false
+    t.string "stage_key", null: false
+    t.boolean "success", null: false
+    t.integer "reward_money", default: 0, null: false
+    t.string "material_key"
+    t.integer "material_count"
+    t.datetime "dispatched_at", null: false
+    t.datetime "resolves_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["adventurer_id"], name: "index_adventurer_expeditions_on_adventurer_id"
+  end
+
+  create_table "adventurer_stage_clears", force: :cascade do |t|
+    t.integer "adventurer_id", null: false
+    t.string "stage_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["adventurer_id", "stage_key"], name: "index_adventurer_stage_clears_on_adventurer_id_and_stage_key", unique: true
+    t.index ["adventurer_id"], name: "index_adventurer_stage_clears_on_adventurer_id"
   end
 
   create_table "adventurers", force: :cascade do |t|
@@ -523,6 +546,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_07_060613) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "adventurer_equipments", "adventurers"
+  add_foreign_key "adventurer_expeditions", "adventurers"
+  add_foreign_key "adventurer_stage_clears", "adventurers"
   add_foreign_key "adventurers", "users"
   add_foreign_key "baitos", "recipes"
   add_foreign_key "baitos", "stores"

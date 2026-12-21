@@ -44,7 +44,7 @@ RSpec.describe AdventurerEquipment do
   end
 
   describe '.craft!' do
-    # scorching_blade(灼熱の大剣)の素材: scorching_shard x5 + flame_sword(火炎の剣)1つ + credit_point 700pt(power35×20)
+    # scorching_blade(蔦穿ちの大剣)の素材: scorching_shard x5 + flame_sword(蔦纏いの剣)1つ + credit_point 700pt(power35×20)
     context '特別な素材・下位装備・信用ポイントすべて足りている場合' do
       it 'すべてが消費され、装備が1つ作られる' do
         MaterialInventory.add!(user, 'scorching_shard', 5)
@@ -90,7 +90,7 @@ RSpec.describe AdventurerEquipment do
         MaterialInventory.add!(user, 'scorching_shard', 5)
 
         expect { described_class.craft!(adventurer, 'scorching_blade') }
-          .to raise_error(ArgumentError, /火炎の剣.*必要です/)
+          .to raise_error(ArgumentError, /蔦纏いの剣.*必要です/)
         expect(MaterialInventory.find_by(user:, material_key: 'scorching_shard').quantity).to eq(5)
         expect(adventurer.adventurer_equipments.where(equipment_key: 'scorching_blade').count).to eq(0)
       end

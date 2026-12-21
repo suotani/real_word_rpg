@@ -90,12 +90,17 @@ GMOコインAPIで実際の口座に発注する機能なので、他のゲー�
 ### 冒険者システム
 
 `Adventurer`(1ユーザー1人まで) / `AdventurerEquipment` / `MaterialInventory` /
-`EquipmentMaster`・`StageMaster`(ActiveHash)/ `AdventureChallengeService`(詳細は
-`docs/adventure_system.md`)。データモデルはCharactorやTown/Storeとは独立したミニゲームで、
-`User.balance`・`User.credit_point`(銀行返済で貯まる信用ポイント)を共有するが、
-コントローラー・ビューは`store/`名前空間の中に置かれている
+`AdventurerStageClear` / `AdventurerExpedition` / `EquipmentMaster`・`StageMaster`(ActiveHash)/
+`AdventureChallengeService`(詳細は`docs/adventure_system.md`)。データモデルはCharactorや
+Town/Storeとは独立したミニゲームで、`User.balance`・`User.credit_point`(銀行返済で貯まる
+信用ポイント)を共有するが、コントローラー・ビューは`store/`名前空間の中に置かれている
 (店舗経営シミュレーションのサイドバーからアクセス)。冒険者に装備を購入・クラフトさせて
 ステージに挑戦し、成功すると報奨金と特別な素材(ステージ固有)を得る。素材を使うとより強い
 装備をクラフトできる。装備の購入・クラフトにはbalance・素材に加えてcredit_pointも消費する
-(必要量はpower×20)。挑戦履歴は永続化せず、`Adventurer`の`last_challenge_date`/
-`challenges_today`カウンタのみで1日3回の上限を管理する。
+(必要量はpower×20)。属性は植物/肉/電子部品の3種(+無属性)で、ステージはphase(フェーズ)を
+持ち、フェーズ1(全属性のステージ)を全クリアするとフェーズ2(同属性の強化版)が解禁される
+(`Adventurer#phase_unlocked?`、`AdventurerStageClear`で判定)。挑戦(ステージへのディスパッチ)の
+成否・報酬はディスパッチ時点で即座に確定・付与されるが、画面に結果が表示されるのは10分後
+(`AdventureChallengeService::EXPEDITION_DURATION`、`AdventurerExpedition`で管理)で、それまでは
+`Adventurer#expedition_pending?`がtrueになり次の挑戦はできない。1日の挑戦回数自体は永続化せず、
+`Adventurer`の`last_challenge_date`/`challenges_today`カウンタのみで1日3回の上限を管理する。

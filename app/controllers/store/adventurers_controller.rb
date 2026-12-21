@@ -27,8 +27,9 @@ class Store::AdventurersController < Store::ApplicationController
 
   def show
     @adventurer = current_user.adventurers.find(params[:id])
-    @stages = StageMaster.all
+    @stages_by_phase = StageMaster.all.group_by(&:phase).sort.to_h
     @materials = current_user.material_inventories.where('quantity > 0')
+    @current_expedition = @adventurer.current_expedition
   end
 
   private

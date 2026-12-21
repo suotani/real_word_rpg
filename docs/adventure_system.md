@@ -33,19 +33,29 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
   → 同じslot(weapon/armor)の他の所持装備のequippedをfalseに戻し、選んだものだけequipped: trueにする
   → 1冒険者につき武器1つ・防具1つまで同時装備可能(スロットごとに1つ)
 
-[ステージ挑戦] Store::StageChallengesController#create → AdventureChallengeService
+[ステージ挑戦(探索のディスパッチ)] Store::StageChallengesController#create → AdventureChallengeService
+  → 挑戦先ステージのphaseがAdventurer#phase_unlocked?でfalseの場合はArgumentError(フェーズ解禁は後述)
   → 1冒険者につき1日(Date.current)に挑戦できる回数は合計3回まで(Adventurer::MAX_CHALLENGES_PER_DAY)。
     どのステージに挑戦しても、成否に関わらずAdventurer#challenges_today(当日分のカウンタ)としてカウントする。
     上限に達している場合はArgumentErrorになり、カウンタも増えない
-  → 即時判定(セーブ/ロード式)。Adventurer#total_powerとStageMaster#difficultyから成功率を算出し、
-    その場でランダムに成功/失敗を決める
+  → Adventurer#expedition_pending?がtrueの場合(前回の探索の結果がまだ画面に表示されていない間)は
+    ArgumentError。1冒険者につき同時に1件の探索しか進行できない(後述)
+  → 成否・報酬はこの時点で即座に確定・付与する(即時判定、セーブ/ロード式)。
+    Adventurer#total_powerとStageMaster#difficultyから成功率を算出し、その場でランダムに成功/失敗を決める
   → 成功率 = clamp(50% + (総戦闘力 - 難易度) × 5%, 5%, 95%)
   → 総戦闘力 = 武器power×属性相性(弱点1.5倍/耐性0.5倍/それ以外1.0倍) + 防具power(属性補正なし)
   → 成功時のみ: reward_money_min〜maxのランダム額をUser.balanceに加算、
-    ステージ固有のmaterial_keyをmaterial_count_min〜max個MaterialInventoryに加算
+    ステージ固有のmaterial_keyをmaterial_count_min〜max個MaterialInventoryに加算、
+    かつAdventurerStageClearに(adventurer, stage_key)を初回のみ記録(フェーズ解禁の判定に使う)
   → 失敗時: 何も得られない(装備ロスト等のペナルティなし)
-  → 挑戦ログは永続化しない。結果はAdventureChallengeService::Result(stage, success, reward_money,
-    material_name, material_count)としてコントローラーに返るのみで、履歴として画面に表示する機能はない
+  → 上記の結果をAdventurerExpeditionに(dispatched_at: 今, resolves_at: 今 + 10分)として記録する。
+    コントローラーは結果の中身を一切見せず、「探索に向かわせました。10分後に結果が分かります」とだけ
+    表示する(「クリック一つで勝敗が決まる」感を減らすための演出で、経済的な処理自体はディスパッチ
+    時点で完了している)
+  → resolves_atを過ぎるまでAdventurer#expedition_pending?がtrueになり、次の探索(どのステージでも)には
+    出せない。画面(`store/adventurers/show`)はresolves_atを過ぎるまで「探索中...あとN分」を表示し、
+    過ぎると初めて成否・報酬をその画面で明かす(表示は見る度に再計算するだけで、新たなDB書き込みは
+    発生しない)
 
 [装備クラフト] Store::AdventurerEquipmentsController#craft → AdventurerEquipment.craft!
   → EquipmentMaster(craftable? = material_keyが設定されている)から選択
@@ -58,17 +68,40 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 
 ## 属性(element)
 
-武器のみ属性を持つ(`fire`/`water`/`thunder`/`ice`/`none`の5種)。防具は属性なし(power固定)。
+武器・防具とも属性を持つ(`plant`(植物)/`meat`(肉)/`electronic`(電子部品)/`none`(無)の4種)。
+店舗経済の商品カテゴリ(食材・工作材料等)にちなんだ属性で、`docs/store_economy_system.md`の
+`ItemCategory`とは別物(ActiveHashの固定データで、店舗側の可変なカテゴリCSVとは連動しない)。
 
-ステージはそれぞれ `weak_element`(弱点、武器のelementが一致すると1.5倍)・`resist_element`(耐性、一致すると0.5倍)を持つ。モンハン風に、弱点属性の武器を選んで挑むとより成功しやすくなる。
+「ベース素材(金属・木材・布)」という区分は装備名のフレーバーに留め、データ上は専用の列を
+持たない。tier1(購入、`element: 'none'`)を`required_equipment_key`として消費し、属性素材
+(`material_key`、ステージ報酬)を加えてクラフトするとtier2(属性付き)になる、という既存の
+クラフト機構だけで表現している。
+
+ステージはそれぞれ `weak_element`(弱点、武器のelementが一致すると1.5倍)・`resist_element`(耐性、一致すると0.5倍)を持つ。モンハン風に、弱点属性の武器を選んで挑むとより成功しやすくなる(防具の属性は戦闘計算に影響しない、`Adventurer#total_power`参照)。
+
+## フェーズ(phase)とステージ解禁
+
+ステージは`phase`を持ち、フェーズ1は植物/肉/電子部品の3属性すべてを含む3ステージ、フェーズ2は
+同じ3属性のより高難易度・高報酬・上位の属性素材版3ステージ、という構成。フェーズN(N>=2)は
+フェーズN-1の全ステージをクリア済みでないと挑戦できない。
+
+- `Adventurer#phase_unlocked?(phase)` — phase 1は常にtrue。phase Nは
+  `StageMaster.where(phase: phase - 1)`の全`key`が`AdventurerStageClear`に存在する場合のみtrue
+- `AdventurerStageClear`(DBテーブル) — ステージ初成功時に`AdventureChallengeService`が
+  `find_or_create_by!`で記録する(adventurer_id, stage_key)の一意テーブル。挑戦の成否自体は
+  永続化しないが、「初めて成功したか」だけはフェーズ解禁の判定用に残す
+- 画面(`store/adventurers/show`)はフェーズごとにステージをグルーピング表示し、未解禁フェーズは
+  🔒表示・挑戦ボタン無効化にする
 
 ## マスタデータ(ActiveHash、DBテーブルなし)
 
 `Category`・`CreditBenefit`と同じパターンで、コードに固定データを持つ。管理者が画面から追加することはできない(増やす場合はコード変更・デプロイが必要)。
 
-- `EquipmentMaster`(`app/models/equipment_master.rb`): 武器8種・防具7種。購入専用(`price`あり)とクラフト専用
-  (`material_key`/`material_count`に加えて`required_equipment_key`=下位装備の消費も必要)が混在
-- `StageMaster`(`app/models/stage_master.rb`): 3ステージ(浅瀬の洞窟・乾いた荒野・雷鳴の山)。難易度・弱点/耐性属性・報酬レンジ・ドロップ素材を持つ
+- `EquipmentMaster`(`app/models/equipment_master.rb`): 武器11種・防具10種。購入専用(`price`あり、
+  tier1)とクラフト専用(`material_key`/`material_count`に加えて`required_equipment_key`=下位装備の
+  消費も必要、tier2・tier3)が混在
+- `StageMaster`(`app/models/stage_master.rb`): 6ステージ(phase1: 浅瀬の洞窟・乾いた荒野・雷鳴の山、
+  phase2: 深緑の密林・棘の遺跡・廃棄工場跡)。phase・難易度・弱点/耐性属性・報酬レンジ・ドロップ素材を持つ
 
 ## データモデル(DBテーブル)
 
@@ -114,6 +147,37 @@ quantity      integer  default: 0
 - `[user_id, material_key]` に一意制約あり
 - `.add!(user, material_key, count)` / `.consume!(user, material_key, count)`（不足時はArgumentError）
 
+### AdventurerStageClear（ステージの初回クリア記録）
+
+```
+adventurer_id  integer
+stage_key      string   - StageMaster#keyに対応
+```
+
+- `[adventurer_id, stage_key]` に一意制約あり(2回目以降の成功ではレコードが増えない)
+- フェーズ解禁(`Adventurer#phase_unlocked?`)の判定専用。挑戦の成否・報酬額等は持たない
+- `AdventureChallengeService`がステージ成功時に`find_or_create_by!`で作成する
+
+### AdventurerExpedition（探索1回分。結果を「10分後に明かす」ための記録）
+
+```
+adventurer_id   integer
+stage_key       string    - StageMaster#keyに対応
+success         boolean
+reward_money    integer   default: 0
+material_key    string    optional  - 成功時のみ。StageMaster#material_keyに対応
+material_count  integer   optional  - 成功時のみ
+dispatched_at   datetime  - 挑戦(ディスパッチ)した時刻
+resolves_at     datetime  - dispatched_at + 10分(AdventureChallengeService::EXPEDITION_DURATION)。
+                            この時刻を過ぎるまで画面には結果を表示しない
+```
+
+- `has_many :adventurer_expeditions`(Adventurer側)
+- `#pending?` — `resolves_at > Time.current`。trueの間は結果非公開・次の探索不可
+- `#stage` / `#material_name` — 表示用にStageMasterを引き直す(成否・報酬額自体は保存済みの値を使う)
+- `Adventurer#current_expedition` — 最新(`dispatched_at`降順)の1件を返す
+- `Adventurer#expedition_pending?` — `current_expedition&.pending? || false`
+
 ## ルーティング
 
 `store/`名前空間の中に配置(店舗経営シミュレーションのサイドバー「その他」→「冒険者」からアクセス)。
@@ -133,9 +197,20 @@ namespace :store do
 end
 ```
 
+## 既存プレイヤーの移行(バックフィル)
+
+フェーズ解禁の仕組み(`AdventurerStageClear`)導入前に遊んでいたプレイヤーのステージクリア実績は
+どこにも記録されていなかった。`MaterialInventory`の行は`MaterialInventory.add!`でしか作られず、
+呼び出し元はステージ成功時のみのため、「ある`material_key`の行が存在する」=「そのmaterial_keyを
+落とすステージに一度は成功したことがある」と正確に同値になる(数量を使い切って0になっていても
+行自体は残るため)。これを利用した一回限りのバックフィルタスクが
+`rake adventurer_stage_clears:backfill_from_material_inventories`(`DRY_RUN=1`で確認可能)。
+
 ## 今後の拡張候補(未実装)
 
 - 冒険者自身のレベリング(現状は装備の強さのみが戦闘力を決める)
-- 氷・無属性のクラフト素材・装備(現在の3ステージでは水・火・雷のクラフト装備のみ用意)
+- フェーズ3以降の追加(現状はphase1・phase2のみ)
 - 装備破損・冒険者の負傷などの失敗ペナルティ
 - ステージ・装備マスタのDB管理化(現在はActiveHashでコード固定)
+- ターン制など、挑戦そのものにプレイヤーの選択を挟む仕組み(現状は「10分待つ」という時間的な
+  間はあるが、挑戦内容自体は即時のクリック一つで決まる)

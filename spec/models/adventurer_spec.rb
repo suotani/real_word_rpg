@@ -2,7 +2,7 @@ require 'rails_helper'
 
 RSpec.describe Adventurer do
   subject(:adventurer) { create(:adventurer) }
-  let(:stage) { StageMaster.find_by_key('shallow_cave') } # weak: fire, resist: water, difficulty: 20
+  let(:stage) { StageMaster.find_by_key('shallow_cave') } # weak: meat, resist: plant, difficulty: 20
 
   describe '#total_power' do
     context '武器が未装備の場合' do
@@ -14,14 +14,14 @@ RSpec.describe Adventurer do
 
     context '武器の属性がステージの弱点と一致する場合' do
       it '武器のpowerに1.5倍が適用される' do
-        create(:adventurer_equipment, adventurer:, equipment_key: 'flame_sword', slot: 'weapon', equipped: true)
+        create(:adventurer_equipment, adventurer:, equipment_key: 'aqua_sword', slot: 'weapon', equipped: true)
         expect(adventurer.total_power(stage)).to eq(27) # 18 * 1.5
       end
     end
 
     context '武器の属性がステージの耐性と一致する場合' do
       it '武器のpowerに0.5倍が適用される' do
-        create(:adventurer_equipment, adventurer:, equipment_key: 'aqua_sword', slot: 'weapon', equipped: true)
+        create(:adventurer_equipment, adventurer:, equipment_key: 'flame_sword', slot: 'weapon', equipped: true)
         expect(adventurer.total_power(stage)).to eq(9) # 18 * 0.5
       end
     end
@@ -35,7 +35,7 @@ RSpec.describe Adventurer do
 
     context '武器・防具両方が装備されている場合' do
       it '両方のpowerが合計される(属性補正は武器のみ)' do
-        create(:adventurer_equipment, adventurer:, equipment_key: 'flame_sword', slot: 'weapon', equipped: true)
+        create(:adventurer_equipment, adventurer:, equipment_key: 'aqua_sword', slot: 'weapon', equipped: true)
         create(:adventurer_equipment, adventurer:, equipment_key: 'leather_armor', slot: 'armor', equipped: true)
         expect(adventurer.total_power(stage)).to eq(27 + 15)
       end
@@ -89,6 +89,41 @@ RSpec.describe Adventurer do
       second = build(:adventurer, user: adventurer.user)
       expect(second).not_to be_valid
       expect(second.errors[:user_id]).to be_present
+    end
+  end
+
+  describe '#current_expedition / #expedition_pending?' do
+    it '探索記録が無ければnil/falseを返す' do
+      expect(adventurer.current_expedition).to be_nil
+      expect(adventurer.expedition_pending?).to be false
+    end
+
+    it 'resolves_atが未来の探索があればpending扱いになる' do
+      adventurer.adventurer_expeditions.create!(
+        stage_key: 'shallow_cave', success: true, reward_money: 100,
+        dispatched_at: Time.current, resolves_at: 10.minutes.from_now
+      )
+      expect(adventurer.expedition_pending?).to be true
+    end
+
+    it 'resolves_atを過ぎた探索はpendingではない' do
+      adventurer.adventurer_expeditions.create!(
+        stage_key: 'shallow_cave', success: true, reward_money: 100,
+        dispatched_at: 11.minutes.ago, resolves_at: 1.minute.ago
+      )
+      expect(adventurer.expedition_pending?).to be false
+    end
+
+    it '複数件あれば最新(dispatched_atが一番新しい)ものを返す' do
+      adventurer.adventurer_expeditions.create!(
+        stage_key: 'shallow_cave', success: true, reward_money: 100,
+        dispatched_at: 1.hour.ago, resolves_at: 50.minutes.ago
+      )
+      latest = adventurer.adventurer_expeditions.create!(
+        stage_key: 'dry_wasteland', success: false, reward_money: 0,
+        dispatched_at: 1.minute.ago, resolves_at: 9.minutes.from_now
+      )
+      expect(adventurer.current_expedition).to eq(latest)
     end
   end
 end
