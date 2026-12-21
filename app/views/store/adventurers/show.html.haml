@@ -34,12 +34,20 @@
           .text-muted.small 装備中
           - weapon = @adventurer.equipped('weapon')
           - armor = @adventurer.equipped('armor')
-          %p.mb-0
-            %span.badge.bg-secondary.me-1 武器
-            = weapon ? "#{weapon.master.name}(#{weapon.master.tier_label}/#{EquipmentMaster::ELEMENTS[weapon.master.element]}/#{weapon.master.power})" : '未装備'
-          %p.mb-0
-            %span.badge.bg-secondary.me-1 防具
-            = armor ? "#{armor.master.name}(#{armor.master.tier_label}/#{armor.master.power})" : '未装備'
+          .d-flex.align-items-center.gap-2.mb-1
+            %span.badge.bg-secondary 武器
+            - if weapon
+              = render 'store/adventurer_equipments/sprite', master: weapon.master, pixel_size: 4
+              = "#{weapon.master.name}(#{weapon.master.tier_label}/#{EquipmentMaster::ELEMENTS[weapon.master.element]}/#{weapon.master.power})"
+            - else
+              未装備
+          .d-flex.align-items-center.gap-2
+            %span.badge.bg-secondary 防具
+            - if armor
+              = render 'store/adventurer_equipments/sprite', master: armor.master, pixel_size: 4
+              = "#{armor.master.name}(#{armor.master.tier_label}/#{armor.master.power})"
+            - else
+              未装備
 
   .card.shadow-sm.mb-4
     .card-body

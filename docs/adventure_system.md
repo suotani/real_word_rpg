@@ -101,6 +101,24 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
   tier1)とクラフト専用(`material_key`/`material_count`に加えて`required_equipment_key`=下位装備の
   消費も必要、tier2・tier3)が混在。`tier`(1〜3)は`purchasable?`/`required_equipment_key`の有無から
   機械的に導出もできるが、画面にそのまま出す表記として各レコードに持たせている(`#tier_label`)
+
+### 見た目(ドット絵)
+
+画像ファイル・SVGは使わず、位置(座標)と色のテキストグリッドをCSSの`box-shadow`に変換して描く
+(`design/pixel_art_preview.html`で検証済みの方式)。
+
+- `shape`(各レコードが持つ): `'sword'`/`'greatsword'`/`'axe'`/`'spear'`/`'robe'`/`'armor'`の6種類。
+  同じ武器種(例: flame_sword/aqua_sword/thunder_sword/ice_swordは全て`'sword'`)が同じ形を共有する
+- `EquipmentMaster::PIXEL_ART_SHAPES`: shapeごとの16×16ドット絵グリッド(1マス1文字)。
+  `'.'`=空、`'F'`=塗り色(属性で変わる)、`'O'`=輪郭、`'A'`=ガード/ベルト等の差し色、`'H'`=柄・持ち手、
+  `'W'`=切っ先のハイライト。F以外は常に固定色
+- `EquipmentMaster::ELEMENT_COLORS` / `PIXEL_ART_BASE_PALETTE`: 記号→実際の色(16進)の対応表
+- `#pixel_box_shadow(pixel_size:)` — グリッドと`element`からbox-shadowの値を生成する。
+  同じ`shape`でも`element`が違えば塗り色(F)だけが変わる(形は共有、色だけ変わる)
+- `#sprite_cols` / `#sprite_rows` — 表示用のグリッドサイズ(現状は全shapeで16×16)
+- 表示側は`app/views/store/adventurer_equipments/_sprite.html.haml`(共通パーツ)と
+  `app/assets/stylesheets/adventurer_equipment_sprite.css`(`.equipment-sprite`等のスタイル)で完結する。
+  データ量は装備1つあたり数百バイト〜3KB程度(塗りピクセル数に比例)で、画像アセット管理は不要
 - `StageMaster`(`app/models/stage_master.rb`): 6ステージ(phase1: 浅瀬の洞窟・乾いた荒野・雷鳴の山、
   phase2: 深緑の密林・棘の遺跡・廃棄工場跡)。phase・難易度・弱点/耐性属性・報酬レンジ・ドロップ素材を持つ
 

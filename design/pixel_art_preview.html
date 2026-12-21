@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>装備ドット絵プレビュー</title>
+<style>
+  :root {
+    --bg: #f5f5f0;
+    --panel: #ffffff;
+    --border: #d8d4c8;
+    --text: #2b2b2b;
+    --text-muted: #6b6b63;
+    --accent: #c0392b;
+    --mono-bg: #f0efe8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1b18;
+      --panel: #26251f;
+      --border: #3c3a32;
+      --text: #ece8dc;
+      --text-muted: #a6a192;
+      --accent: #e67e5a;
+      --mono-bg: #201f1a;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .lead { color: var(--text-muted); margin: 0 0 20px; font-size: 0.9rem; }
+
+  .global-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+  }
+  .global-controls label { font-size: 0.85rem; display: flex; align-items: center; gap: 8px; }
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  .legend span.swatch {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: middle;
+    border: 1px solid rgba(0,0,0,0.25);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card h2 {
+    font-size: 0.95rem;
+    margin: 0;
+  }
+  .card .kind { color: var(--text-muted); font-size: 0.75rem; }
+
+  .element-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+  .element-buttons button {
+    font-size: 0.75rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .element-buttons button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .stage {
+    background: repeating-conic-gradient(var(--mono-bg) 0% 25%, var(--panel) 0% 50%) 0 0 / 16px 16px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    overflow: auto;
+  }
+  .sprite-box {
+    position: relative;
+    image-rendering: pixelated;
+  }
+  .sprite-origin {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: transparent;
+  }
+
+  textarea.grid-source {
+    width: 100%;
+    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.3;
+    background: var(--mono-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    resize: vertical;
+    white-space: pre;
+  }
+  .stats {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+<h1>装備ドット絵プレビュー</h1>
+<p class="lead">
+  各マス目をテキストグリッド(1文字=1色)で持たせ、表示時にCSSの <code>box-shadow</code> へ変換して描画する方式の確認用ツールです。
+  下のテキストエリアを直接編集すると、その場でプレビューが更新されます。属性ボタンで「形はそのまま、色だけ変わる」ことも確認できます。
+</p>
+
+<div class="global-controls">
+  <label>
+    1マスのサイズ
+    <input type="range" id="pixelSize" min="4" max="20" value="10">
+    <span id="pixelSizeLabel">10px</span>
+  </label>
+  <div class="legend" id="legend"></div>
+</div>
+
+<div class="grid" id="spriteGrid"></div>
+
+<script>
+  // 記号の意味: '.' は空。F=属性で色が変わるメインの塗り、O=輪郭、A=ガード/ベルト等の差し色、
+  // H=柄・持ち手、W=切っ先のハイライト。F以外は装備の属性に関わらず固定色。
+  const BASE_PALETTE = {
+    O: '#2b2b2b',
+    A: '#d9a441',
+    H: '#6d4c41',
+    W: '#ffffff',
+  };
+  const ELEMENT_COLORS = {
+    none:       { label: '無',     color: '#9aa7ad' },
+    plant:      { label: '植物',   color: '#5fa968' },
+    meat:       { label: '肉',     color: '#b25444' },
+    electronic: { label: '電子部品', color: '#4f8fd1' },
+  };
+
+  const SPRITES = [
+    {
+      id: 'sword',
+      name: '剣(tier1)',
+      kind: '武器',
+      defaultElement: 'none',
+      grid: [
+        '.......WW.......',
+        '.......FF.......',
+        '......OFFO......',
+        '......OFFO......',
+        '......OFFO......',
+        '......OFFO......',
+        '......OFFO......',
+        '......OFFO......',
+        '......OFFO......',
+        '...AAAAAAAAAA...',
+        '......OHHO......',
+        '......OHHO......',
+        '......OHHO......',
+        '......OHHO......',
+        '......AAAA......',
+        '................',
+      ],
+    },
+    {
+      id: 'greatsword',
+      name: '大剣(tier2/3)',
+      kind: '武器',
+      defaultElement: 'plant',
+      grid: [
+        '.......WW.......',
+        '......FFFF......',
+        '.....OFFFFO.....',
+        '.....OFFFFO.....',
+        '.....OFFFFO.....',
+        '.....OFFFFO.....',
+        '.....OFFFFO.....',
+        '.....OFFFFO.....',
+        '.....OFFFFO.....',
+        '..AAAAAAAAAAAA..',
+        '.....OHHHHO.....',
+        '.....OHHHHO.....',
+        '.....OHHHHO.....',
+        '.....OHHHHO.....',
+        '......AAAA......',
+        '................',
+      ],
+    },
+    {
+      id: 'axe',
+      name: '両手斧(tier2/3)',
+      kind: '武器',
+      defaultElement: 'electronic',
+      grid: [
+        '........OO......',
+        '.......OFFFFO...',
+        '.......HHFFFFO..',
+        '.......HHFFFFFO.',
+        '.......HHFFFFO..',
+        '.......HHO......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......OO.......',
+      ],
+    },
+    {
+      id: 'spear',
+      name: '大槍(tier2/3)',
+      kind: '武器',
+      defaultElement: 'meat',
+      grid: [
+        '.......WW.......',
+        '......FFFF......',
+        '.......FF.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.....AAAAAA.....',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......HH.......',
+        '.......OO.......',
+      ],
+    },
+    {
+      id: 'robe',
+      name: '布の服(tier1)',
+      kind: '防具',
+      defaultElement: 'none',
+      grid: [
+        '......FFFF......',
+        '......FFFF......',
+        '.....FFFFFF.....',
+        '.....FFFFFF.....',
+        '....FFFFFFFF....',
+        '....FFFFFFFF....',
+        '....FFFFFFFF....',
+        '....AAAAAAAA....',
+        '...FFFFFFFFFF...',
+        '...FFFFFFFFFF...',
+        '..FFFFFFFFFFFF..',
+        '..FFFFFFFFFFFF..',
+        '..FFFFFFFFFFFF..',
+        '..FFFFFFFFFFFF..',
+        '..OOOOOOOOOOOO..',
+        '................',
+      ],
+    },
+    {
+      id: 'armor',
+      name: '鎧(tier1/2/3)',
+      kind: '防具',
+      defaultElement: 'none',
+      grid: [
+        '...FFF....FFF...',
+        '...FFF....FFF...',
+        '....FFFOFFFF....',
+        '....FFFOFFFF....',
+        '....FFFOFFFF....',
+        '....FFFOFFFF....',
+        '....FFFOFFFF....',
+        '....FFFOFFFF....',
+        '....FFFOFFFF....',
+        '....FFFOFFFF....',
+        '....AAAAAAAA....',
+        '...OFFFFFFFFO...',
+        '...OFFFFFFFFO...',
+        '...OFFFFFFFFO...',
+        '...OOOOOOOOOO...',
+        '................',
+      ],
+    },
+  ];
+
+  function gridToBoxShadow(lines, palette, pixelSize) {
+    const shadows = [];
+    lines.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch === '.' || ch === ' ') continue;
+        const color = palette[ch];
+        if (!color) continue;
+        shadows.push(`${x * pixelSize}px ${y * pixelSize}px 0 ${color}`);
+      }
+    });
+    return shadows;
+  }
+
+  function buildLegend() {
+    const legend = document.getElementById('legend');
+    const entries = [
+      ...Object.entries(ELEMENT_COLORS).map(([key, v]) => [`F(${v.label})`, v.color]),
+      ['O 輪郭', BASE_PALETTE.O],
+      ['A 差し色', BASE_PALETTE.A],
+      ['H 持ち手', BASE_PALETTE.H],
+      ['W ハイライト', BASE_PALETTE.W],
+    ];
+    legend.innerHTML = entries.map(([label, color]) =>
+      `<span><span class="swatch" style="background:${color}"></span>${label}</span>`
+    ).join('');
+  }
+
+  function render() {
+    const pixelSize = Number(document.getElementById('pixelSize').value);
+    document.getElementById('pixelSizeLabel').textContent = pixelSize + 'px';
+
+    SPRITES.forEach(sprite => {
+      const textarea = document.getElementById(`src-${sprite.id}`);
+      const lines = textarea.value.replace(/\r/g, '').split('\n').filter(l => l.length > 0);
+      const cols = Math.max(...lines.map(l => l.length));
+      const rows = lines.length;
+
+      const palette = { ...BASE_PALETTE, F: ELEMENT_COLORS[sprite.currentElement].color };
+      const shadows = gridToBoxShadow(lines, palette, pixelSize);
+
+      const stage = document.getElementById(`stage-${sprite.id}`);
+      stage.style.width = (cols * pixelSize + 20) + 'px';
+      stage.style.height = (rows * pixelSize + 20) + 'px';
+
+      const box = stage.querySelector('.sprite-box');
+      box.style.width = (cols * pixelSize) + 'px';
+      box.style.height = (rows * pixelSize) + 'px';
+
+      const origin = box.querySelector('.sprite-origin');
+      origin.style.width = pixelSize + 'px';
+      origin.style.height = pixelSize + 'px';
+      origin.style.boxShadow = shadows.join(', ');
+
+      const stats = document.getElementById(`stats-${sprite.id}`);
+      const cssLength = shadows.join(', ').length;
+      stats.textContent = `塗りピクセル数: ${shadows.length} / 生成CSSサイズ: 約${cssLength}バイト`;
+    });
+  }
+
+  function buildCard(sprite) {
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const elementButtons = Object.entries(ELEMENT_COLORS).map(([key, v]) =>
+      `<button type="button" data-sprite="${sprite.id}" data-element="${key}">${v.label}</button>`
+    ).join('');
+
+    card.innerHTML = `
+      <div>
+        <h2>${sprite.name}</h2>
+        <div class="kind">${sprite.kind}</div>
+      </div>
+      <div class="element-buttons">${elementButtons}</div>
+      <div class="stage" id="stage-${sprite.id}">
+        <div class="sprite-box"><div class="sprite-origin"></div></div>
+      </div>
+      <div class="stats" id="stats-${sprite.id}"></div>
+      <textarea class="grid-source" id="src-${sprite.id}" rows="${sprite.grid.length}">${sprite.grid.join('\n')}</textarea>
+    `;
+
+    card.querySelectorAll('.element-buttons button').forEach(btn => {
+      if (btn.dataset.element === sprite.defaultElement) btn.classList.add('active');
+      btn.addEventListener('click', () => {
+        sprite.currentElement = btn.dataset.element;
+        card.querySelectorAll('.element-buttons button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        render();
+      });
+    });
+
+    card.querySelector('.grid-source').addEventListener('input', render);
+
+    return card;
+  }
+
+  SPRITES.forEach(sprite => { sprite.currentElement = sprite.defaultElement; });
+
+  buildLegend();
+  const spriteGrid = document.getElementById('spriteGrid');
+  SPRITES.forEach(sprite => spriteGrid.appendChild(buildCard(sprite)));
+
+  document.getElementById('pixelSize').addEventListener('input', render);
+  render();
+</script>
+</body>
+</html>

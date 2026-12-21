@@ -12,6 +12,7 @@
       %table.table.table-sm.mb-0
         %thead
           %tr
+            %th 見た目
             %th ティア
             %th 名前
             %th 性能
@@ -20,6 +21,8 @@
           - owned_equipments.each do |owned|
             - master = owned.master
             %tr
+              %td
+                = render 'sprite', master:, pixel_size: 6
               %td
                 %span.badge.bg-secondary= master.tier_label
               %td= master.name
@@ -41,6 +44,7 @@
     %table.table.table-sm.mb-0
       %thead
         %tr
+          %th 見た目
           %th ティア
           %th 名前
           %th 性能
@@ -51,6 +55,8 @@
         - equipment_masters.select(&:purchasable?).each do |master|
           - affordable = current_user.balance >= master.price && current_user.credit_point >= master.credit_point_cost
           %tr
+            %td
+              = render 'sprite', master:, pixel_size: 6
             %td
               %span.badge.bg-secondary= master.tier_label
             %td= master.name
@@ -75,6 +81,7 @@
     %table.table.table-sm.mb-0
       %thead
         %tr
+          %th 見た目
           %th ティア
           %th 名前
           %th 性能
@@ -89,6 +96,8 @@
           - has_required_equipment = @owned_equipments.any? { |e| e.equipment_key == master.required_equipment_key }
           - has_enough_points = current_user.credit_point >= master.credit_point_cost
           %tr
+            %td
+              = render 'sprite', master:, pixel_size: 6
             %td
               %span.badge.bg-secondary= master.tier_label
             %td= master.name
