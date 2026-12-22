@@ -104,15 +104,15 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
 
 もともとActiveHash(コード固定、デプロイ無しに追加できない)だったが、装備の追加頻度が増えたため
 DBテーブルに移行した。**`/admin/resources/equipment_master`(既存の汎用CRUD、`EmployeeType`と同じ
-仕組み)から、既存の`shape`/`element`の組み合わせで新しい装備をデプロイ無しに追加できる。**
-新しい`shape`(ドット絵の形)自体を増やすにはコード変更・デプロイが必要(後述)。
+仕組み)からデプロイ無しに新しい装備を追加でき、見た目(`pixel_grid`)も管理者メニュー
+「装備ドット絵エディタ」(後述)でデプロイ無しに編集できる。**
 
 ```
 key                     string   - 外部参照用の一意キー(AdventurerEquipment#equipment_key等が参照)
 name                    string
 slot                    string   - 'weapon' / 'armor'
 element                 string   default: 'none'  - 'plant'/'meat'/'electronic'/'none'
-shape                   string   - PIXEL_ART_SHAPESのキー(後述)
+pixel_grid              text     - ドット絵のグリッド(改行区切りの文字列、後述)
 tier                    integer  - 1〜3
 power                   integer
 price                   integer  optional  - 購入可能な装備のみ
@@ -121,7 +121,8 @@ material_count          integer  optional  - クラフト専用装備のみ
 required_equipment_key  string   optional  - クラフトで消費する下位装備のkey
 ```
 
-- `key`に一意制約。`slot`/`element`/`shape`/`tier`はバリデーションで既知の値のみ許可
+- `key`に一意制約。`slot`/`element`/`tier`はバリデーションで既知の値のみ許可、`pixel_grid`は
+  presence(空では保存できない)のみ検証
   (管理画面のただのテキスト入力でも誤入力に気付けるようにするため)
 - `material_key`/`material_count`はどちらも指定するかどちらも空にする必要がある(`validate`)
 - `required_equipment_key`を指定する場合、同じテーブル内に該当する`key`が実在する必要がある(`validate`)
@@ -133,20 +134,40 @@ required_equipment_key  string   optional  - クラフトで消費する下位�
 ### 見た目(ドット絵)
 
 画像ファイル・SVGは使わず、位置(座標)と色のテキストグリッドをCSSの`box-shadow`に変換して描く
-(`design/pixel_art_preview.html`で検証済みの方式)。
+(`design/pixel_art_preview.html`で検証済みの方式)。`pixel_grid`(text、改行区切りの文字列)として
+**各レコードが自分のドット絵を直接持つ**(以前はshapeキー経由で共有していたが、レコードごとに
+自由に編集できるよう廃止した)。
 
-- `shape`(各レコードが持つ): `'sword'`/`'greatsword'`/`'axe'`/`'spear'`/`'robe'`/`'armor'`の6種類。
-  同じ武器種(例: flame_sword/aqua_sword/thunder_sword/ice_swordは全て`'sword'`)が同じ形を共有する
-- `EquipmentMaster::PIXEL_ART_SHAPES`: shapeごとの16×16ドット絵グリッド(1マス1文字)。
+- `pixel_grid`: 1行1マス分の文字列を改行で連結したもの。記号の意味:
   `'.'`=空、`'F'`=塗り色(属性で変わる)、`'O'`=輪郭、`'A'`=ガード/ベルト等の差し色、`'H'`=柄・持ち手、
   `'W'`=切っ先のハイライト。F以外は常に固定色
-- `EquipmentMaster::ELEMENT_COLORS` / `PIXEL_ART_BASE_PALETTE`: 記号→実際の色(16進)の対応表
-- `#pixel_box_shadow(pixel_size:)` — グリッドと`element`からbox-shadowの値を生成する。
-  同じ`shape`でも`element`が違えば塗り色(F)だけが変わる(形は共有、色だけ変わる)
-- `#sprite_cols` / `#sprite_rows` — 表示用のグリッドサイズ(現状は全shapeで16×16)
+- `EquipmentMaster::ELEMENT_COLORS` / `PIXEL_ART_BASE_PALETTE`: 記号→実際の色(16進)の対応表(コード固定)
+- `EquipmentMaster::PIXEL_ART_TEMPLATES`: エディタの「テンプレートから始める」用の下絵
+  (`'sword'`/`'greatsword'`/`'axe'`/`'spear'`/`'robe'`/`'armor'`/`'blank'`)。SEED_DATAの初期値としても
+  使うが、保存後はレコードごとに独立した`pixel_grid`になる(テンプレート自体はレコードが参照し続けない)
+- `#pixel_grid_lines` — `pixel_grid`を改行で分割した配列
+- `#pixel_box_shadow(pixel_size:)` — `pixel_grid_lines`と`element`からbox-shadowの値を生成する
+- `#sprite_cols` / `#sprite_rows` — 表示用のグリッドサイズ(`pixel_grid_lines`から算出。現状は全レコードで16×16)
 - 表示側は`app/views/store/adventurer_equipments/_sprite.html.haml`(共通パーツ)と
   `app/assets/stylesheets/adventurer_equipment_sprite.css`(`.equipment-sprite`等のスタイル)で完結する。
   データ量は装備1つあたり数百バイト〜3KB程度(塗りピクセル数に比例)で、画像アセット管理は不要
+
+#### 編集ツール: 装備ドット絵エディタ
+
+管理者メニュー「装備ドット絵エディタ」(`/admin/equipment_pixel_arts`、
+`Admin::EquipmentPixelArtsController`)から、クリック/ドラッグで塗れる簡易エディタ+
+リアルタイム描画でデプロイ無しに`pixel_grid`を編集できる。名前・価格・属性など見た目以外の
+属性は引き続き既存の汎用CRUD(`/admin/resources/equipment_master`)で編集する。
+
+- 一覧(`index`): 全装備のサムネイル一覧 + 編集リンク
+- 編集(`edit`/`update`): キャンバス(16×16のクリック可能なマス目、JSで直接DOM操作)・パレット
+  (`.`/`F`/`O`/`A`/`H`/`W`、`F`はそのレコードの`element`の色で表示)・テンプレート選択・
+  生のテキスト編集(貼り付け用、グリッドと双方向同期)の4つの編集手段を備える。保存は通常のPATCH
+  フォーム送信(JS側の編集はすべてクライアント内で完結し、保存ボタンを押すまでDBには触れない)
+- クライアント側ロジックは`app/assets/javascripts/admin_equipment_pixel_art_editor.js`
+  (`#pixel-grid-canvas`の`data-*`属性からグリッド・パレット・テンプレートをJSON経由で受け取る。
+  サーバー側で値をHTML属性としてエスケープするため、埋め込みXSSの心配がない)
+- スタイルは`app/assets/stylesheets/admin_equipment_pixel_art_editor.css`
 
 ### StageMaster(ActiveHash、DBテーブルなし)
 

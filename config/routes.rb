@@ -58,6 +58,7 @@ Rails.application.routes.draw do
       post :reject, on: :member
     end
     resource  :impersonation,    only: [:create, :destroy]
+    resources :equipment_pixel_arts, only: [:index, :edit, :update]
     get    'resources/:model_name/new',      to: 'resources#new',     as: :new_resource_record
     post   'resources/:model_name',          to: 'resources#create',  as: :resource_records
     get    'resources/:model_name/:id/edit', to: 'resources#edit',    as: :edit_resource_record

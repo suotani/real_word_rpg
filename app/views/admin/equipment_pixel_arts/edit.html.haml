@@ -1,0 +1,36 @@
+.d-flex.justify-content-between.align-items-center.mb-4
+  %h1.mb-0= "#{@equipment_master.name}のドット絵を編集"
+  = link_to '一覧へ戻る', admin_equipment_pixel_arts_path, class: 'btn btn-outline-secondary'
+
+- if flash[:notice]
+  .alert.alert-success= flash[:notice]
+- if flash[:alert]
+  .alert.alert-danger= flash[:alert]
+
+.row
+  .col-lg-7.mb-4
+    %h5 編集キャンバス(クリック、またはドラッグで塗る)
+    #pixel-grid-canvas.pixel-grid-canvas{data: {rows: @equipment_master.sprite_rows, cols: @equipment_master.sprite_cols, grid: @equipment_master.pixel_grid_lines.to_json, palette: @palette.to_json, templates: @templates.to_json}}
+
+    = form_with url: admin_equipment_pixel_art_path(@equipment_master), method: :patch, local: true do |f|
+      = hidden_field_tag 'equipment_master[pixel_grid]', @equipment_master.pixel_grid, id: 'pixel-grid-input'
+      = f.submit '保存する', class: 'btn btn-primary mt-3'
+
+  .col-lg-5
+    %h5 パレット
+    .mb-3
+      - %w[. F O A H W].each do |symbol|
+        %button.pixel-palette-btn{type: 'button', data: {symbol: symbol}}
+          %span.swatch{style: "background:#{symbol == '.' ? '#fff' : @palette[symbol]}"}
+          = @palette_labels[symbol]
+
+    %h5 テンプレートから始める
+    .mb-3
+      - @templates.each_key do |name|
+        %button.btn.btn-outline-secondary.btn-sm.me-1.mb-1{type: 'button', data: {template: name}}= name
+      %button#clear-grid.btn.btn-outline-danger.btn-sm.mb-1{type: 'button'} すべて消す
+
+    %h5 テキストで編集
+    %p.text-muted.small 1行1マス分。記号: <code>.</code>空 <code>F</code>塗り色 <code>O</code>輪郭 <code>A</code>差し色 <code>H</code>持ち手 <code>W</code>ハイライト
+    %textarea#pixel-grid-text.form-control{rows: 16, style: 'font-family:monospace;font-size:11px;', spellcheck: false}= @equipment_master.pixel_grid
+    %button#apply-text.btn.btn-outline-secondary.btn-sm.mt-2{type: 'button'} テキストから反映

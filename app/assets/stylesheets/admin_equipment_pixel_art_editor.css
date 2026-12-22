@@ -1,0 +1,41 @@
+/* 管理者メニュー「装備ドット絵エディタ」(Admin::EquipmentPixelArtsController) 用のスタイル */
+.pixel-grid-canvas {
+  display: inline-grid;
+  gap: 1px;
+  background: #ccc;
+  border: 1px solid #999;
+  width: max-content;
+}
+
+.pixel-cell {
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.pixel-palette-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 2px solid #ccc;
+  border-radius: 6px;
+  padding: 4px 10px;
+  margin: 0 6px 6px 0;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.pixel-palette-btn .swatch {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
+
+.pixel-palette-btn.active {
+  border-color: #0d6efd;
+  background: #eaf2ff;
+}

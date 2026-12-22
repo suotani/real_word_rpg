@@ -91,7 +91,10 @@ GMOコインAPIで実際の口座に発注する機能なので、他のゲー�
 
 `Adventurer`(1ユーザー1人まで) / `AdventurerEquipment` / `MaterialInventory` /
 `AdventurerStageClear` / `AdventurerExpedition` / `EquipmentMaster`(DBテーブル、
-`/admin/resources/equipment_master`の汎用CRUDでデプロイ無しに追加可能)・`StageMaster`(ActiveHash)/
+`/admin/resources/equipment_master`の汎用CRUDでデプロイ無しに追加可能。見た目(`pixel_grid`、
+位置+色のテキストグリッド)は管理者メニュー「装備ドット絵エディタ」
+`/admin/equipment_pixel_arts`でクリック編集+リアルタイム描画により編集できる)・
+`StageMaster`(ActiveHash)/
 `AdventureChallengeService`(詳細は`docs/adventure_system.md`)。データモデルはCharactorや
 Town/Storeとは独立したミニゲームで、`User.balance`・`User.credit_point`(銀行返済で貯まる
 信用ポイント)を共有するが、コントローラー・ビューは`store/`名前空間の中に置かれている

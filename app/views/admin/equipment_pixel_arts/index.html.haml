@@ -1,0 +1,31 @@
+%h1.mb-4 装備ドット絵エディタ
+
+%p.text-muted
+  クリックで塗れる簡易エディタとリアルタイム描画で、装備のドット絵(pixel_grid)を編集します。
+  名前・価格など見た目以外の属性は
+  = link_to '汎用のモデル管理画面', admin_resource_record_list_path(model_name: 'equipment_master')
+  から編集してください。
+
+%table.table.table-sm.align-middle
+  %thead
+    %tr
+      %th 見た目
+      %th スロット
+      %th ティア
+      %th 名前
+      %th key
+      %th 属性
+      %th
+  %tbody
+    - @equipment_masters.each do |master|
+      %tr
+        %td
+          = render 'store/adventurer_equipments/sprite', master:, pixel_size: 4
+        %td= master.slot == 'weapon' ? '武器' : '防具'
+        %td= master.tier_label
+        %td= master.name
+        %td
+          %code= master.key
+        %td= master.element_label
+        %td
+          = link_to '編集する', edit_admin_equipment_pixel_art_path(master), class: 'btn btn-outline-primary btn-sm'

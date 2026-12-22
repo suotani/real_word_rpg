@@ -2,17 +2,17 @@ require 'rails_helper'
 
 RSpec.describe EquipmentMaster do
   describe '#pixel_box_shadow' do
-    it '全てのshapeが有効なグリッドを持ち、box-shadowを生成できる' do
+    it '全てのレコードが有効なグリッドを持ち、box-shadowを生成できる' do
       described_class.all.each do |master|
         expect { master.pixel_box_shadow }.not_to raise_error
         expect(master.pixel_box_shadow).not_to be_empty
       end
     end
 
-    it '同じshapeでもelementが違えば色(F)だけが変わる' do
+    it '同じpixel_gridでもelementが違えば色(F)だけが変わる' do
       flame_sword = described_class.find_by_key('flame_sword') # plant
       aqua_sword = described_class.find_by_key('aqua_sword')   # meat
-      expect(flame_sword.shape).to eq(aqua_sword.shape)
+      expect(flame_sword.pixel_grid).to eq(aqua_sword.pixel_grid)
       expect(flame_sword.pixel_box_shadow).not_to eq(aqua_sword.pixel_box_shadow)
     end
 
@@ -52,7 +52,8 @@ RSpec.describe EquipmentMaster do
 
   describe 'バリデーション(/admin/resources/EquipmentMasterの汎用CRUDで入力ミスを防ぐ)' do
     let(:valid_attrs) do
-      { key: 'test_item', name: 'テスト装備', slot: 'weapon', element: 'none', shape: 'sword', tier: 1, power: 10, price: 100 }
+      { key: 'test_item', name: 'テスト装備', slot: 'weapon', element: 'none',
+        pixel_grid: EquipmentMaster::PIXEL_ART_TEMPLATES['sword'], tier: 1, power: 10, price: 100 }
     end
 
     it '正常な属性では作成できる' do
@@ -72,8 +73,8 @@ RSpec.describe EquipmentMaster do
       expect(described_class.new(valid_attrs.merge(element: 'fire'))).not_to be_valid
     end
 
-    it '未知のshapeでは作成できない' do
-      expect(described_class.new(valid_attrs.merge(shape: 'shield'))).not_to be_valid
+    it 'pixel_gridが空では作成できない' do
+      expect(described_class.new(valid_attrs.merge(pixel_grid: ''))).not_to be_valid
     end
 
     it 'material_keyだけ指定しmaterial_countを指定しないと作成できない' do
