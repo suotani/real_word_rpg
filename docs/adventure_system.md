@@ -113,6 +113,7 @@ name                    string
 slot                    string   - 'weapon' / 'armor'
 element                 string   default: 'none'  - 'plant'/'meat'/'electronic'/'none'
 pixel_grid              text     - ドット絵のグリッド(改行区切りの文字列、後述)
+custom_palette          json     default: {}  - カスタムスロット('1'〜'6')の色の割り当て(後述)
 tier                    integer  - 1〜3
 power                   integer
 price                   integer  optional  - 購入可能な装備のみ
@@ -140,13 +141,19 @@ required_equipment_key  string   optional  - クラフトで消費する下位�
 
 - `pixel_grid`: 1行1マス分の文字列を改行で連結したもの。記号の意味:
   `'.'`=空、`'F'`=塗り色(属性で変わる)、`'O'`=輪郭、`'A'`=ガード/ベルト等の差し色、`'H'`=柄・持ち手、
-  `'W'`=切っ先のハイライト。F以外は常に固定色
+  `'W'`=切っ先のハイライト、`'1'`〜`'6'`=カスタムスロット(後述)。F以外は固定色
 - `EquipmentMaster::ELEMENT_COLORS` / `PIXEL_ART_BASE_PALETTE`: 記号→実際の色(16進)の対応表(コード固定)
+- `custom_palette`(json列、デフォルト`{}`): レコードごとに自由な色を割り当てられるカスタムスロット
+  `'1'`〜`'6'`の色(例: `{"1" => "#ff00aa"}`)。固定パレット(O/A/H/W)だけでは色数が足りない場合に使う。
+  キーは`/\A[1-6]\z/`、値は`#RRGGBB`形式であることをバリデーションで強制する
+  (`EquipmentMaster::CUSTOM_PALETTE_DEFAULTS`が未設定時のエディタ初期表示色)
+- `#effective_palette` — `PIXEL_ART_BASE_PALETTE` + `{'F' => そのレコードのelementの色}` +
+  `custom_palette`を合成した、実際に使う記号→色の対応表
 - `EquipmentMaster::PIXEL_ART_TEMPLATES`: エディタの「テンプレートから始める」用の下絵
   (`'sword'`/`'greatsword'`/`'axe'`/`'spear'`/`'robe'`/`'armor'`/`'blank'`)。SEED_DATAの初期値としても
   使うが、保存後はレコードごとに独立した`pixel_grid`になる(テンプレート自体はレコードが参照し続けない)
 - `#pixel_grid_lines` — `pixel_grid`を改行で分割した配列
-- `#pixel_box_shadow(pixel_size:)` — `pixel_grid_lines`と`element`からbox-shadowの値を生成する
+- `#pixel_box_shadow(pixel_size:)` — `pixel_grid_lines`と`effective_palette`からbox-shadowの値を生成する
 - `#sprite_cols` / `#sprite_rows` — 表示用のグリッドサイズ(`pixel_grid_lines`から算出。現状は全レコードで16×16)
 - 表示側は`app/views/store/adventurer_equipments/_sprite.html.haml`(共通パーツ)と
   `app/assets/stylesheets/adventurer_equipment_sprite.css`(`.equipment-sprite`等のスタイル)で完結する。
@@ -156,17 +163,20 @@ required_equipment_key  string   optional  - クラフトで消費する下位�
 
 管理者メニュー「装備ドット絵エディタ」(`/admin/equipment_pixel_arts`、
 `Admin::EquipmentPixelArtsController`)から、クリック/ドラッグで塗れる簡易エディタ+
-リアルタイム描画でデプロイ無しに`pixel_grid`を編集できる。名前・価格・属性など見た目以外の
-属性は引き続き既存の汎用CRUD(`/admin/resources/equipment_master`)で編集する。
+リアルタイム描画でデプロイ無しに`pixel_grid`・`custom_palette`を編集できる。名前・価格・属性など
+見た目以外の属性は引き続き既存の汎用CRUD(`/admin/resources/equipment_master`)で編集する。
 
 - 一覧(`index`): 全装備のサムネイル一覧 + 編集リンク
-- 編集(`edit`/`update`): キャンバス(16×16のクリック可能なマス目、JSで直接DOM操作)・パレット
-  (`.`/`F`/`O`/`A`/`H`/`W`、`F`はそのレコードの`element`の色で表示)・テンプレート選択・
-  生のテキスト編集(貼り付け用、グリッドと双方向同期)の4つの編集手段を備える。保存は通常のPATCH
-  フォーム送信(JS側の編集はすべてクライアント内で完結し、保存ボタンを押すまでDBには触れない)
+- 編集(`edit`/`update`): キャンバス(16×16のクリック可能なマス目、JSで直接DOM操作)・固定パレット
+  (`.`/`F`/`O`/`A`/`H`/`W`、`F`はそのレコードの`element`の色で表示)・カスタムカラー(`1`〜`6`、
+  `<input type="color">`のピッカーで任意の色を選べる自由枠。色を変えると、その記号で既に塗って
+  あるマス全てがその場で塗り替わる)・テンプレート選択・生のテキスト編集(貼り付け用、グリッドと
+  双方向同期)の編集手段を備える。保存は通常のPATCHフォーム送信(JS側の編集はすべてクライアント内で
+  完結し、保存ボタンを押すまでDBには触れない)
 - クライアント側ロジックは`app/assets/javascripts/admin_equipment_pixel_art_editor.js`
   (`#pixel-grid-canvas`の`data-*`属性からグリッド・パレット・テンプレートをJSON経由で受け取る。
-  サーバー側で値をHTML属性としてエスケープするため、埋め込みXSSの心配がない)
+  サーバー側で値をHTML属性としてエスケープするため、埋め込みXSSの心配がない。`custom_palette`は
+  隠しフィールド(JSON文字列)で送信し、コントローラー側で`JSON.parse`してから保存する)
 - スタイルは`app/assets/stylesheets/admin_equipment_pixel_art_editor.css`
 
 ### StageMaster(ActiveHash、DBテーブルなし)

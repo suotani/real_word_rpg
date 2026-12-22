@@ -38,13 +38,25 @@ class EquipmentMaster < ApplicationRecord
   # (画像ファイル・SVG不要、design/pixel_art_preview.htmlで検証済みの方式)。記号の意味:
   #   '.' 空
   #   'F' 塗り色。elementに応じてELEMENT_COLORSから選ばれる(同じ絵でも属性ごとに色だけ変わる)
-  #   'O' 輪郭 / 'A' ガード・ベルト等の差し色 / 'H' 柄・持ち手 / 'W' 切っ先のハイライト
-  #   (F以外は常に固定色。PIXEL_ART_BASE_PALETTEを参照)
+  #   'O' 輪郭 / 'A' ガード・ベルト等の差し色 / 'H' 柄・持ち手 / 'W' 切っ先のハイライト(固定色)
+  #   '1'〜'6' カスタムスロット。custom_palette列(json、レコードごと)で自由な色を割り当てられる
+  #   (エディタのカラーピッカーで設定。プリセットの色数だけでは足りない場合に使う)
   PIXEL_ART_BASE_PALETTE = {
     'O' => '#2b2b2b',
     'A' => '#d9a441',
     'H' => '#6d4c41',
     'W' => '#ffffff'
+  }.freeze
+
+  # カスタムスロット('1'〜'6')のデフォルト色。custom_paletteが空の新規レコードで
+  # エディタに表示する初期値(保存されるまではDBには反映されない)
+  CUSTOM_PALETTE_DEFAULTS = {
+    '1' => '#e74c3c',
+    '2' => '#e67e22',
+    '3' => '#f1c40f',
+    '4' => '#2ecc71',
+    '5' => '#3498db',
+    '6' => '#9b59b6'
   }.freeze
 
   ELEMENT_COLORS = {
@@ -224,6 +236,7 @@ class EquipmentMaster < ApplicationRecord
   validates :material_count, numericality: { greater_than: 0 }, allow_nil: true
   validate :material_fields_present_together
   validate :required_equipment_must_exist
+  validate :custom_palette_must_be_valid
 
   # 既存キーは属性を上書き更新し、無ければ新規作成する(rake equipment_masters:seed、
   # およびテストスイート起動時の投入で共用)
@@ -275,10 +288,19 @@ class EquipmentMaster < ApplicationRecord
     pixel_grid_lines.length
   end
 
+  # 'F'(elementで決まる)+固定パレット+このレコード固有のcustom_palette(カスタムスロット
+  # '1'〜'6')を合成した、実際に使える記号→色の対応表
+  def effective_palette
+    PIXEL_ART_BASE_PALETTE
+      .merge('F' => ELEMENT_COLORS.fetch(element, ELEMENT_COLORS['none']))
+      .merge(custom_palette)
+  end
+
   # ドット絵をCSSのbox-shadowへ変換する。'F'(塗り色)だけelementに応じて変わり、
-  # それ以外(輪郭・差し色・持ち手・ハイライト)は常に固定色
+  # 固定パレット(輪郭・差し色・持ち手・ハイライト)は常に同じ色、カスタムスロットは
+  # レコードごとのcustom_paletteで自由に決まる
   def pixel_box_shadow(pixel_size: 10)
-    palette = PIXEL_ART_BASE_PALETTE.merge('F' => ELEMENT_COLORS.fetch(element, ELEMENT_COLORS['none']))
+    palette = effective_palette
 
     shadows = []
     pixel_grid_lines.each_with_index do |row, y|
@@ -307,5 +329,23 @@ class EquipmentMaster < ApplicationRecord
     return if self.class.exists?(key: required_equipment_key)
 
     errors.add(:required_equipment_key, 'に該当する装備が見つかりません')
+  end
+
+  HEX_COLOR = /\A#[0-9a-fA-F]{6}\z/
+
+  def custom_palette_must_be_valid
+    unless custom_palette.is_a?(Hash)
+      errors.add(:custom_palette, 'はハッシュ形式である必要があります')
+      return
+    end
+
+    custom_palette.each do |symbol, color|
+      unless symbol.is_a?(String) && symbol.match?(/\A[1-6]\z/)
+        errors.add(:custom_palette, "のキー「#{symbol}」は1〜6の数字である必要があります")
+      end
+      unless color.is_a?(String) && color.match?(HEX_COLOR)
+        errors.add(:custom_palette, "の色「#{color}」は#RRGGBB形式である必要があります")
+      end
+    end
   end
 end

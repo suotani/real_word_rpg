@@ -116,6 +116,40 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  // カスタムカラー('1'〜'6'): ピッカーで色を変えると、パレット・スウォッチ・既に塗られている
+  // 同じ記号のマスすべてがその場で塗り替わる(リアルタイム描画)
+  var customPaletteInput = document.getElementById('custom-palette-input');
+
+  function syncCustomPalette() {
+    if (!customPaletteInput) return;
+    var custom = {};
+    document.querySelectorAll('.custom-color-input').forEach(function (input) {
+      custom[input.dataset.symbol] = input.value;
+    });
+    customPaletteInput.value = JSON.stringify(custom);
+  }
+
+  function repaintSymbol(symbol) {
+    for (var y = 0; y < rows; y++) {
+      var row = grid[y] || '';
+      for (var x = 0; x < row.length; x++) {
+        if (row[x] === symbol) paintCellElement(cellAt(x, y), symbol);
+      }
+    }
+  }
+
+  document.querySelectorAll('.custom-color-input').forEach(function (input) {
+    input.addEventListener('input', function () {
+      var symbol = input.dataset.symbol;
+      palette[symbol] = input.value;
+      var swatch = document.getElementById('custom-swatch-' + symbol);
+      if (swatch) swatch.style.background = input.value;
+      repaintSymbol(symbol);
+      syncCustomPalette();
+    });
+  });
+
   buildCanvas();
   syncText();
+  syncCustomPalette();
 });

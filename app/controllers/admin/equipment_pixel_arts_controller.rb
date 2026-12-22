@@ -30,15 +30,27 @@ class Admin::EquipmentPixelArtsController < Admin::ApplicationController
   end
 
   def set_editor_locals
-    @palette = EquipmentMaster::PIXEL_ART_BASE_PALETTE.merge(
-      'F' => EquipmentMaster::ELEMENT_COLORS.fetch(@equipment_master.element, EquipmentMaster::ELEMENT_COLORS['none'])
-    )
+    @custom_palette = EquipmentMaster::CUSTOM_PALETTE_DEFAULTS.merge(@equipment_master.custom_palette)
+    @palette = EquipmentMaster::PIXEL_ART_BASE_PALETTE
+                 .merge('F' => EquipmentMaster::ELEMENT_COLORS.fetch(@equipment_master.element, EquipmentMaster::ELEMENT_COLORS['none']))
+                 .merge(@custom_palette)
     @palette_labels = { '.' => '消す(無地)', 'F' => "塗り色(#{@equipment_master.element_label})",
                          'O' => '輪郭', 'A' => '差し色', 'H' => '持ち手', 'W' => 'ハイライト' }
     @templates = EquipmentMaster::PIXEL_ART_TEMPLATES.transform_values { |v| v.split("\n") }
   end
 
   def equipment_master_params
-    params.require(:equipment_master).permit(:pixel_grid)
+    attrs = params.require(:equipment_master).permit(:pixel_grid).to_h
+    attrs['custom_palette'] = parsed_custom_palette
+    attrs
+  end
+
+  def parsed_custom_palette
+    raw = params.dig(:equipment_master, :custom_palette)
+    return {} if raw.blank?
+
+    JSON.parse(raw)
+  rescue JSON::ParserError
+    {}
   end
 end

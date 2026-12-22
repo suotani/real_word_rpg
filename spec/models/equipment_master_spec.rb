@@ -93,5 +93,33 @@ RSpec.describe EquipmentMaster do
       record = described_class.new(valid_attrs.merge(required_equipment_key: 'wooden_sword'))
       expect(record).to be_valid
     end
+
+    it 'custom_paletteのキーが1〜6の数字でなければ作成できない' do
+      record = described_class.new(valid_attrs.merge(custom_palette: { 'x' => '#ff0000' }))
+      expect(record).not_to be_valid
+      expect(record.errors[:custom_palette]).to be_present
+    end
+
+    it 'custom_paletteの色が#RRGGBB形式でなければ作成できない' do
+      record = described_class.new(valid_attrs.merge(custom_palette: { '1' => 'red' }))
+      expect(record).not_to be_valid
+      expect(record.errors[:custom_palette]).to be_present
+    end
+
+    it 'custom_paletteが正しい形式なら作成できる' do
+      record = described_class.new(valid_attrs.merge(custom_palette: { '1' => '#ff00aa' }))
+      expect(record).to be_valid
+    end
+  end
+
+  describe '#effective_palette / #pixel_box_shadow とcustom_palette' do
+    it 'custom_paletteで指定した記号(1〜6)がbox-shadowの色として使われる' do
+      master = described_class.create!(
+        key: 'custom_palette_test', name: 'カスタムテスト', slot: 'weapon', element: 'none', tier: 1, power: 10, price: 100,
+        pixel_grid: "1.......\n........", custom_palette: { '1' => '#123456' }
+      )
+      expect(master.effective_palette['1']).to eq('#123456')
+      expect(master.pixel_box_shadow).to include('#123456')
+    end
   end
 end

@@ -45,5 +45,22 @@ RSpec.describe 'Admin::EquipmentPixelArts', type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
       expect(wooden_sword.reload.pixel_grid).to eq(original)
     end
+
+    it 'custom_palette(JSON文字列)を更新できる' do
+      sign_in admin
+      patch admin_equipment_pixel_art_path(wooden_sword),
+            params: { equipment_master: { pixel_grid: wooden_sword.pixel_grid, custom_palette: { '1' => '#abcdef' }.to_json } }
+      expect(response).to redirect_to(edit_admin_equipment_pixel_art_path(wooden_sword))
+      expect(wooden_sword.reload.custom_palette).to eq('1' => '#abcdef')
+    end
+
+    it '不正なJSONのcustom_paletteは無視される(pixel_gridの更新自体は成功する)' do
+      sign_in admin
+      new_grid = (['F' * 16] * 16).join("\n")
+      patch admin_equipment_pixel_art_path(wooden_sword),
+            params: { equipment_master: { pixel_grid: new_grid, custom_palette: 'not json' } }
+      expect(response).to redirect_to(edit_admin_equipment_pixel_art_path(wooden_sword))
+      expect(wooden_sword.reload.pixel_grid).to eq(new_grid)
+    end
   end
 end
