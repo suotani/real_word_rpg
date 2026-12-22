@@ -1,8 +1,6 @@
 - owned_equipments = @owned_equipments.select { |o| o.master.slot == slot }
 - equipment_masters = @equipment_masters.select { |m| m.slot == slot }
 
-%h4.mt-4.mb-3= slot_label
-
 .card.shadow-sm.mb-4
   .card-body
     %h5.card-title.mb-3 所持している#{slot_label}

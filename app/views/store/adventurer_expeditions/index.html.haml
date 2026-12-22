@@ -1,0 +1,36 @@
+.container.py-4
+  .d-flex.justify-content-between.align-items-center.mb-4
+    %h1.mb-0 探索結果
+    = link_to '冒険者に戻る', store_adventurer_path(@adventurer), class: 'btn btn-outline-secondary'
+
+  - if @expeditions.empty?
+    .alert.alert-light まだ探索していません。ステージに挑戦すると、ここに結果が記録されていきます。
+  - else
+    .card.shadow-sm
+      .card-body
+        %table.table.table-sm.align-middle.mb-0
+          %thead
+            %tr
+              %th ステージ
+              %th 結果
+              %th 報酬
+              %th 挑戦日時
+          %tbody
+            - @expeditions.each do |expedition|
+              %tr
+                %td= expedition.stage&.name || expedition.stage_key
+                %td
+                  - if expedition.pending?
+                    %span.badge.bg-secondary= "結果判明まであと#{(expedition.remaining_seconds / 60.0).ceil}分"
+                  - elsif expedition.success
+                    %span.badge.bg-success 成功
+                  - else
+                    %span.badge.bg-danger 失敗
+                %td
+                  - if expedition.pending?
+                    %span.text-muted -
+                  - elsif expedition.success
+                    = "#{number_with_delimiter(expedition.reward_money)}円 + #{expedition.material_name}×#{expedition.material_count}"
+                  - else
+                    %span.text-muted なし
+                %td.text-muted.small= expedition.dispatched_at.strftime('%Y-%m-%d %H:%M')

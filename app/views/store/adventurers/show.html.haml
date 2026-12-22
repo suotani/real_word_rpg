@@ -1,7 +1,9 @@
 .container.py-4
   .d-flex.justify-content-between.align-items-center.mb-4
     %h1.mb-0= @adventurer.name
-    = link_to '装備・クラフト', store_adventurer_adventurer_equipments_path(@adventurer), class: 'btn btn-outline-primary'
+    .d-flex.gap-2
+      = link_to '探索結果を見る', store_adventurer_adventurer_expeditions_path(@adventurer), class: 'btn btn-outline-secondary'
+      = link_to '装備・クラフト', store_adventurer_adventurer_equipments_path(@adventurer), class: 'btn btn-outline-primary'
 
   - if flash[:notice]
     .alert.alert-success= flash[:notice]
@@ -23,6 +25,8 @@
           - else
             %p.mb-0.text-danger
               = "「#{@current_expedition.stage.name}」に失敗した…"
+        %p.mb-0.mt-2
+          = link_to '過去の探索結果を見る', store_adventurer_adventurer_expeditions_path(@adventurer), class: 'small'
 
   .card.shadow-sm.mb-4
     .card-body

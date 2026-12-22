@@ -124,6 +124,7 @@ Rails.application.routes.draw do
         post :equip, on: :member
       end
       resources :stage_challenges, only: [:create]
+      resources :adventurer_expeditions, only: [:index], path: 'expeditions'
     end
     resources :item_sub_categories, only: [:index, :new, :create] do
       post :import_master, on: :collection

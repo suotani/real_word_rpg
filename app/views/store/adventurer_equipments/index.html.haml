@@ -13,5 +13,14 @@
       %p.mb-1 所持金: #{number_with_delimiter(current_user.balance)}円
       %p.mb-0 信用ポイント: #{number_with_delimiter(current_user.credit_point)}pt
 
-  = render 'slot_section', slot: 'weapon', slot_label: '武器'
-  = render 'slot_section', slot: 'armor', slot_label: '防具'
+  %ul.nav.nav-tabs.mb-4{role: 'tablist'}
+    %li.nav-item{role: 'presentation'}
+      %button.nav-link.active#weapon-tab{type: 'button', data: {bs_toggle: 'tab', bs_target: '#weapon-pane'}, role: 'tab', aria: {controls: 'weapon-pane', selected: 'true'}} 武器
+    %li.nav-item{role: 'presentation'}
+      %button.nav-link#armor-tab{type: 'button', data: {bs_toggle: 'tab', bs_target: '#armor-pane'}, role: 'tab', aria: {controls: 'armor-pane', selected: 'false'}} 防具
+
+  .tab-content
+    #weapon-pane.tab-pane.fade.show.active{role: 'tabpanel', tabindex: '0'}
+      = render 'slot_section', slot: 'weapon', slot_label: '武器'
+    #armor-pane.tab-pane.fade{role: 'tabpanel', tabindex: '0'}
+      = render 'slot_section', slot: 'armor', slot_label: '防具'

@@ -56,6 +56,10 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
     出せない。画面(`store/adventurers/show`)はresolves_atを過ぎるまで「探索中...あとN分」を表示し、
     過ぎると初めて成否・報酬をその画面で明かす(表示は見る度に再計算するだけで、新たなDB書き込みは
     発生しない)
+  → 直近1件だけでなく過去の全探索結果は`store/adventurer_expeditions#index`
+    (`/store/adventurers/:adventurer_id/expeditions`)で確認できる。adventurers#showの
+    「探索結果を見る」ボタン、および探索中/結果カード内の「過去の探索結果を見る」リンクから遷移する。
+    一覧側もresolves_atを過ぎていない行は結果を明かさず「結果判明まであとN分」とだけ表示する
 
 [装備クラフト] Store::AdventurerEquipmentsController#craft → AdventurerEquipment.craft!
   → EquipmentMaster(craftable? = material_keyが設定されている)から選択
@@ -65,6 +69,13 @@ Charactor（現実タスク管理用キャラ）とは無関係の、装備・�
     見つかった場合はdestroy!で消費する(武器は同属性の下位武器、防具には属性が無いため3種共通で鉄の鎧を要求)
   → AdventurerEquipment を1件create!(購入と同様、equipped: false)
 ```
+
+`store/adventurer_equipments#index`の画面は武器/防具をBootstrapのタブ(`data-bs-toggle="tab"`)で
+切り替える構成になっている(以前は縦に並べていたが、防具セクションに気づかれにくかったため変更)。
+これを機に、`store/`レイアウトの`bootstrap.bundle.min.js`に付けていた`integrity`属性が実際の配信
+内容と一致しておらず、ブラウザがSRI検証で読み込みをサイレントに拒否していた(=Bootstrap製のJS
+コンポーネントが`store/`以下のどのページでも一切動いていなかった)バグも修正した
+(正しいsha384ハッシュに差し替え)。
 
 ## 属性(element)
 
@@ -276,6 +287,7 @@ namespace :store do
       post :equip, on: :member
     end
     resources :stage_challenges, only: [:create]
+    resources :adventurer_expeditions, only: [:index], path: 'expeditions'
   end
 end
 ```
